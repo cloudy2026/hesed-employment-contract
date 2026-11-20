@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko" data-workspace="guest">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="description" content="근로계약서의 조항과 근로조건을 편집하고 출력하는 근로계약 관련 편집기">
+<title>근로계약 관련 편집기</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="original.js" defer></script>
+<script src="contract-data.js" defer></script>
+<script src="image-editor.js" defer></script>
+<script src="table-view.js" defer></script>
+<script src="evaluation.js" defer></script>
+<script src="app.js" defer></script>
+<script src="contract-library.js" defer></script>
+<script src="document-view.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="identity">
+    <span class="identity-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9z"/><path d="M13 3v6h6M9 13h6m-6 4h6"/></svg></span>
+    <h1>근로계약 관련 편집기</h1>
+    <div class="team-header-actions" role="group" aria-label="계정 관리">
+      <button id="team-account" class="tool" type="button" aria-haspopup="dialog" aria-controls="team-dialog" hidden>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="5" r="2.4"/><path d="M3.5 13v-.7a4.5 4.5 0 0 1 9 0v.7"/></svg>
+        <span>사용자명 변경</span><span id="team-current-name" class="team-current-name" aria-hidden="true"></span>
+      </button>
+      <button id="team-admin" class="tool" type="button" aria-haspopup="dialog" aria-controls="team-dialog" hidden>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2 13 4v3.4c0 3-2 5.2-5 6.6-3-1.4-5-3.6-5-6.6V4z"/><path d="m6 8 1.4 1.4L10 6.8"/></svg>
+        <span>Admin</span>
+      </button>
+    </div>
+  </div>
+  <div class="document-tools">
+    <label class="document-label"><span>문서 이름</span><input id="document-name" value="헤세드 근로계약서" maxlength="80" autocomplete="off"></label>
+    <button id="open-inspector" class="tool" type="button" aria-controls="inspector" aria-expanded="false">작성 항목</button>
+  </div>
+  <div class="toolbar">
+    <button id="undo" class="tool history" type="button" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled>↶</button>
+    <button id="redo" class="tool history" type="button" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" disabled>↷</button>
+    <button class="print-button" id="print" type="button" aria-label="인쇄 · PDF 저장"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg><span>인쇄 · PDF<span class="print-label-suffix"> 저장</span></span></button>
+    <button id="view-options" class="tool icon-button" type="button" popovertarget="view-settings" aria-label="문서 보기 설정" title="문서 보기 설정">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h2m2 0h2m2 0h1M8 16h8"/></svg>
+    </button>
+    <button id="settings" class="tool icon-button" type="button" popovertarget="appearance" aria-label="화면 설정" title="화면 설정">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4l.6 2.4 1.5.9 2.4-.7 2 3.5-1.7 1.7v1.8l1.7 1.7-2 3.5-2.4-.7-1.5.9L14 21h-4l-.6-2.5-1.5-.9-2.4.7-2-3.5 1.7-1.7v-1.8L3.5 9.6l2-3.5 2.4.7 1.5-.9z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+  </div>
+</header>
+<div id="view-settings" class="appearance view-settings" popover>
+  <fieldset>
+    <legend>문서 보기</legend>
+    <div class="theme-options view-options">
+      <label><input type="radio" name="document-view" value="normal" checked><span>기본 보기</span></label>
+      <label><input type="radio" name="document-view" value="pages"><span>페이지 나누기 미리보기</span></label>
+    </div>
+  </fieldset>
+  <div class="zoom-control">
+    <label for="view-zoom">화면 배율 <output id="zoom-value" for="view-zoom">100%</output></label>
+    <div class="zoom-actions">
+      <button id="zoom-out" class="tool" type="button" aria-label="배율 줄이기">−</button>
+      <input id="view-zoom" type="range" min="50" max="200" step="5" value="100">
+      <button id="zoom-in" class="tool" type="button" aria-label="배율 늘리기">+</button>
+    </div>
+    <button id="zoom-reset" class="tool" type="button">100%로 복원</button>
+  </div>
+</div>
+<div id="appearance" class="appearance" popover>
+  <fieldset>
+    <legend>화면 테마</legend>
+    <div class="theme-options">
+      <label><input type="radio" name="theme" value="light" checked><span>라이트</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>어둡게</span></label>
+    </div>
+  </fieldset>
+</div>
+<main class="workspace">
+  <aside id="document-sidebar" class="document-sidebar" aria-label="문서 목록">
+    <div class="document-sidebar-heading">
+      <h2>문서 목록</h2>
+      <button id="document-order-edit" class="tool" type="button" aria-pressed="false" aria-controls="document-list-nav">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5v-9m-2 2 2-2 2 2m5-2v9m-2-2 2 2 2-2"/></svg><span>순서 변경</span>
+      </button>
+      <button id="close-document-sidebar" class="tool" type="button">닫기</button>
+    </div>
+    <nav id="document-list-nav" class="contract-kind-tabs" aria-label="문서 종류">
+      <button id="contract-list" class="tool" type="button" data-library-kind="employment" aria-haspopup="dialog" aria-controls="contract-library" aria-expanded="false">근로계약서 목록</button>
+      <button id="freelance-list" class="tool" type="button" data-library-kind="freelance" aria-haspopup="dialog" aria-controls="contract-library" aria-expanded="false">프리랜서(3.3%) 계약서 목록</button>
+      <button id="resignation-list" class="tool" type="button" data-library-kind="resignation" aria-haspopup="dialog" aria-controls="contract-library" aria-expanded="false">사직서 목록</button>
+      <button id="evaluation-list" class="tool" type="button" data-library-kind="evaluation" aria-haspopup="dialog" aria-controls="contract-library" aria-expanded="false">수습직원 근무평가표 목록</button>
+    </nav>
+    <p class="guest-only guest-storage-note">작성한 문서와 매장 정보는 이 브라우저에 자동 저장됩니다.</p>
+    <p id="document-order-status" class="sr-only" role="status"></p>
+  </aside>
+  <section class="stage" id="preview" aria-label="문서 편집 화면">
+    <div class="preview-heading">
+      <div class="preview-title-group">
+        <button id="open-document-sidebar" class="tool" type="button" aria-controls="document-sidebar" aria-expanded="false">문서 목록</button>
+        <div class="preview-meta">
+          <h2><span id="document-kind">근로계약서</span> 미리보기</h2>
+          <span id="contract-editor-name" class="editor-name" hidden></span>
+          <time id="contract-modified" hidden></time>
+        </div>
+        <button id="evaluation-guide-open" class="tool" type="button" aria-haspopup="dialog" hidden>작성 및 운영 안내</button>
+      </div>
+      <label class="store-label"><span>매장</span> <select id="contract-store" aria-label="계약서 매장"></select></label>
+    </div>
+    <p id="wage-warning" class="wage-warning" role="status" hidden></p>
+    <div id="pagination-tools" class="pagination-tools" hidden>
+      <p id="pagination-hint" class="hint">파란 페이지 경계를 끌거나 방향키로 옮길 수 있어요.</p>
+      <div class="pagination-actions">
+        <select id="break-section" aria-label="페이지를 시작할 섹션"></select>
+        <button id="break-add" class="tool" type="button">나누기 추가</button>
+        <button id="break-auto" class="tool" type="button">자동 나누기</button>
+      </div>
+    </div>
+    <div id="paper" class="paper"></div>
+    <button id="add-end" class="insert" type="button">＋ 맨 아래에 섹션 추가</button>
+  </section>
+  <aside class="editor" id="inspector" aria-label="편집 속성">
+    <div class="editor-nav">
+      <div class="editor-tabs" role="group" aria-label="편집 패널">
+        <button id="writing-items" type="button" aria-pressed="true">작성 항목</button>
+        <button id="section-list" type="button" aria-pressed="false">섹션 목록</button>
+        <button id="document-format" type="button" aria-pressed="false">문서 서식</button>
+      </div>
+      <button id="close-inspector" class="tool" type="button">닫기</button>
+    </div>
+    <header class="editor-intro">
+      <div><h2 id="inspector-title" tabindex="-1">계약서 작성</h2><p id="inspector-context"></p></div>
+    </header>
+    <p id="inspector-guide" class="inspector-guide" hidden></p>
+    <div id="inspector-content"></div>
+    <form id="editor" autocomplete="off"></form>
+    <div id="text-format"></div>
+    <div id="field-navigation" class="field-navigation" hidden></div>
+    <p class="privacy">계약서는 이 브라우저에 자동 저장됩니다.</p>
+  </aside>
+</main>
+<div id="print-output" class="paper print-output" aria-hidden="true"></div>
+<dialog id="section-picker" aria-labelledby="picker-title">
+  <div class="picker-heading"><h2 id="picker-title">섹션 추가</h2><form method="dialog"><button class="tool">닫기</button></form></div>
+  <div id="section-types"></div>
+</dialog>
+<dialog id="contract-library" aria-labelledby="library-title">
+  <div class="picker-heading"><h2 id="library-title">근로계약서 목록</h2><form method="dialog"><button class="tool">닫기</button></form></div>
+  <div id="library-content"></div>
+</dialog>
+<dialog id="evaluation-guide" aria-labelledby="evaluation-guide-title">
+  <div class="picker-heading"><h2 id="evaluation-guide-title">작성 및 운영 안내</h2><form method="dialog"><button class="tool">닫기</button></form></div>
+  <div id="evaluation-guide-content"></div>
+</dialog>
+<dialog id="team-dialog" aria-labelledby="team-title">
+  <div class="picker-heading"><h2 id="team-title">Admin</h2><form method="dialog"><button class="tool">닫기</button></form></div>
+  <div id="team-content"></div>
+</dialog>
+<dialog id="print-settings" aria-labelledby="print-title">
+  <div class="picker-heading">
+    <h2 id="print-title">인쇄 설정</h2>
+    <form method="dialog"><button class="tool">닫기</button></form>
+  </div>
+  <div class="print-dialog-layout">
+  <form id="print-form">
+    <div class="print-fields">
+      <label>인쇄 범위
+        <select id="print-range">
+          <option value="all">전체 계약서</option>
+          <option value="range">쪽 범위 지정</option>
+        </select>
+      </label>
+      <div id="print-range-fields" class="split print-wide" hidden>
+        <label>시작 쪽 <input id="print-first" type="number" min="1" step="1" value="1"></label>
+        <label>끝 쪽 <input id="print-last" type="number" min="1" step="1" value="2"></label>
+      </div>
+      <label>인쇄 방향
+        <select id="print-direction"><option value="portrait">세로</option><option value="landscape">가로</option></select>
+      </label>
+      <label>용지 크기
+        <select id="print-paper"><option value="a4">A4</option><option value="a5">A5</option><option value="b5">B5</option><option value="letter">Letter</option><option value="legal">Legal</option></select>
+      </label>
+      <label>여백
+        <select id="print-margins"><option value="normal">기본</option><option value="narrow">좁게</option><option value="wide">넓게</option><option value="custom">직접 지정</option></select>
+      </label>
+      <div id="print-margin-fields" class="print-wide print-margin-fields" hidden>
+        <label>위 (mm) <input id="print-top" type="number" min="0" max="40" step="1" value="11"></label>
+        <label>오른쪽 (mm) <input id="print-right" type="number" min="0" max="40" step="1" value="12"></label>
+        <label>아래 (mm) <input id="print-bottom" type="number" min="0" max="40" step="1" value="11"></label>
+        <label>왼쪽 (mm) <input id="print-left" type="number" min="0" max="40" step="1" value="12"></label>
+      </div>
+      <label class="print-wide">맞춤
+        <select id="print-fit">
+          <option value="page">페이지 나누기마다 한 장에 맞춤</option>
+          <option value="width">용지 너비에 맞춤</option>
+          <option value="actual">실제 글자 크기</option>
+          <option value="single">선택한 범위 전체를 한 장에 맞춤</option>
+          <option value="scaled">인쇄 배율 직접 지정</option>
+        </select>
+      </label>
+      <label id="print-scale-field" class="print-wide" hidden>인쇄 배율 (%)
+        <input id="print-scale" type="number" min="50" max="150" step="1" value="100">
+      </label>
+    </div>
+    <p id="print-summary" class="hint" aria-live="polite"></p>
+    <p id="print-error" class="error" role="alert" hidden></p>
+    <div class="print-actions"><button id="print-submit" class="print-button" type="submit">인쇄 화면 열기</button></div>
+  </form>
+  <section class="print-preview" aria-label="인쇄 미리보기">
+    <div class="print-preview-heading">
+      <h3>인쇄 미리보기</h3>
+      <div class="preview-steps">
+        <button id="print-prev" class="tool" type="button" aria-label="이전 인쇄 페이지">이전</button>
+        <output id="print-preview-page" aria-live="polite"></output>
+        <button id="print-next" class="tool" type="button" aria-label="다음 인쇄 페이지">다음</button>
+      </div>
+    </div>
+    <div id="print-preview-viewport" class="print-preview-viewport">
+      <div id="print-preview-paper" class="print-preview-paper"><div id="print-preview-content" class="paper print-output" inert></div></div>
+    </div>
+  </section>
+  </div>
+</dialog>
+<p id="notice" class="notice" role="status" hidden></p>
+<noscript>계약서를 편집하려면 브라우저에서 JavaScript를 켜주세요.</noscript>
+</body>
+</html>
