@@ -45,10 +45,12 @@ const picker = document.querySelector("#section-picker");
 const undoButton = document.querySelector("#undo");
 const redoButton = document.querySelector("#redo");
 const employmentSections = ["cover","1","2","3","4","5","6","7","8","9","10","11","sign"];
+const parttimeSections = ["cover","1","2","3","4","5","6","sign"];
 const freelanceSections = ["cover",...freelanceArticles.map(([id]) => id),"sign"];
 const resignationSections = ["cover","resign-profile","resign-reason","resign-pledge","resign-sign"];
-const sectionsByKind = {employment:employmentSections,freelance:freelanceSections,resignation:resignationSections,evaluation:evaluationSections};
+const sectionsByKind = {employment:employmentSections,parttime:parttimeSections,freelance:freelanceSections,resignation:resignationSections,evaluation:evaluationSections};
 let documentKind = "employment";
+const isParttime = () => documentKind === "parttime";
 const isFreelance = () => documentKind === "freelance";
 const isResignation = () => documentKind === "resignation";
 const isEvaluation = () => documentKind === "evaluation";
@@ -75,10 +77,17 @@ const freelanceWritingGroups = [
   {types:["sign"],title:"체결일 · 인적사항 · 서명",description:"갑·을 정보와 서명"}
 ];
 const writingGroupsByKind = {
-  employment:writingGroups,freelance:freelanceWritingGroups,evaluation:evaluationWritingGroups,
+  employment:writingGroups,
+  parttime:[
+    {types:["cover","1"],title:"기본 정보",description:"사업장 인원과 계약기간"},
+    {types:["3"],title:"근무시간",description:"평일·주말, 출퇴근 및 휴게시간"},
+    {types:["4"],title:"시급 · 임금 지급",description:"법정 최저시급, 약정 시급과 지급일"},
+    {types:["sign"],title:"당사자 정보 · 서명",description:"체결일, 사업주와 근로자 정보"}
+  ],
+  freelance:freelanceWritingGroups,evaluation:evaluationWritingGroups,
   resignation:[
     {types:["resign-profile"],title:"신청인 정보",description:"소속, 직책, 이름, 날짜와 연락처"},
-    {types:["resign-reason"],title:"사직사유",description:"해당하는 사유 한 가지를 선택"},
+    {types:["resign-reason"],title:"사직 사유",description:"해당하는 사유 한 가지를 선택"},
     {types:["resign-sign"],title:"제출일 · 서명 · 수신처",description:"사직서 제출일, 신청인 서명과 받는 곳"}
   ]
 };
@@ -591,7 +600,7 @@ const resignationPosition = directInput(resignationProfile,"직책","text","예:
 const resignationBirth = dateChoice(resignationProfile,"생년월일");
 const resignationHire = dateChoice(resignationProfile,"입사일자");
 const resignationExit = dateChoice(resignationProfile,"퇴사(예정)일");
-const resignationReasonGroup = group("사직사유");
+const resignationReasonGroup = group("사직 사유");
 const resignationReason = providedControl(resignationReasonGroup,"사직 사유",
   dropdown([["","선택 안 함"],...resignationReasons],""));
 const resignationFooter = group("제출일 · 수신처");
@@ -890,8 +899,8 @@ function resignationContractSections() {
   const profile = element("table",{className:"resign-profile-table",ariaLabel:"신청인 정보"},columns,element("tbody",{},
     row(["소속",edit(resignationDepartment.value,blank,"소속")],["직책",edit(resignationPosition.value,blank,"직책")]),
     row(["성명",name()],["생년월일",edit(resignationBirth.value,datePlaceholder,"생년월일")]),
-    row(["입사일자",edit(resignationHire.value,datePlaceholder,"입사일자")],
-      ["퇴사(예정)일",edit(resignationExit.value,datePlaceholder,"퇴사(예정)일")]),
+    row(["입사 일자",edit(resignationHire.value,datePlaceholder,"입사일자")],
+      ["퇴사 예정일",edit(resignationExit.value,datePlaceholder,"퇴사(예정)일")]),
     row(["연락처",edit(parties[1].values[3].value,blank,"연락처")])));
   const choices = resignationReasons.map(([value,label]) => {
     const selected = resignationReason.value === value;
@@ -907,7 +916,7 @@ function resignationContractSections() {
     cover:element("section",{className:"resign-cover"},contractCover("사직서")),
     "resign-profile":element("section",{ariaLabel:"신청인 정보"},profile),
     "resign-reason":element("section",{},element("div",{className:"resign-reason-card"},
-      element("h3",{},"사직사유"),element("div",{className:"resign-reason-body"},...choices,
+      element("h3",{},"사직 사유"),element("div",{className:"resign-reason-body"},...choices,
         element("p",{className:"resign-reason-detail"},"* 구체적 사유: 상호 원만한 협의에 따라 위 일자로 근로관계를 종료하고 사직하고자 합니다.")))),
     "resign-pledge":element("section",{},element("div",{className:"resign-pledge-card"},
       element("h3",{},"퇴직 및 서약 사항"),...resignationPledges.map(text => paragraph(text)))),
@@ -920,6 +929,7 @@ function resignationContractSections() {
 }
 
 function contractSections() {
+  if (isParttime()) return parttimeContractSections();
   if (isFreelance()) return freelanceContractSections();
   if (isResignation()) return resignationContractSections();
   if (isEvaluation()) return evaluationContractSections();
@@ -1093,8 +1103,9 @@ function render() {
   if (isLarge() && Math.max(weeklyOvertimeHours(),weekly) > 12) {
     warnings.push("연장근로가 주 12시간을 초과합니다. 근무조건을 확인하세요.");
   }
-  wageWarning.hidden = documentKind !== "employment" || !warnings.length;
-  wageWarning.textContent = warnings.join(" ");
+  const visibleWarnings = isParttime() ? parttimeWarnings() : documentKind === "employment" ? warnings : [];
+  wageWarning.hidden = !visibleWarnings.length;
+  wageWarning.textContent = visibleWarnings.join(" ");
   const originals = contractSections();
   const articles = blocks.map((block,index) => {
     const node = originals[block.type] ?? customSection(block);
@@ -1157,11 +1168,12 @@ function render() {
 const undoStack = [];
 const redoStack = [];
 const recordLimit = 60;
+const parttimeFields = createParttimeControls();
 const formValues = [...form.querySelectorAll("input:not([type=file],[data-draft],[data-volatile]),select,textarea:not([data-draft])")];
 
 function snapshot() {
   return {
-    version:11,
+    version:12,
     kind:documentKind,
     typography:{...documentTypography},
     pageBreaks:manualPageBreaks?.slice() ?? null,
@@ -1175,6 +1187,7 @@ function snapshot() {
 const blankContract = snapshot();
 const blankTemplates = {
   employment:blankContract,
+  parttime:{...blankContract,kind:"parttime",name:documentTypes.parttime.title,blocks:parttimeSections.map(newSection)},
   freelance:{...blankContract,kind:"freelance",name:freelanceTitle,blocks:freelanceSections.map(newSection)},
   resignation:{...blankContract,kind:"resignation",name:documentTypes.resignation.title,blocks:resignationSections.map(newSection)},
   evaluation:{...blankContract,kind:"evaluation",name:documentTypes.evaluation.title,
@@ -1296,7 +1309,7 @@ function updateStoreFields(store,previous) {
     });
   }
   const shift = storeWorkPresets.get(store?.id);
-  if (documentKind === "employment" && shift) workTime.choose(shift);
+  if ((documentKind === "employment" || isParttime()) && shift) workTime.choose(shift);
 }
 
 function loadContract(state,storeId) {
@@ -1388,6 +1401,12 @@ function displayFieldLabel(label) {
 }
 
 function writingGuide(label) {
+  if (isParttime()) {
+    if (label === parttimeScopeLabel) return "상시근로자 수를 선택하세요. 휴일·휴가 문구와 연장근로 한도 확인에 반영됩니다.";
+    if (label === parttimeScheduleLabel) return "평일은 월~금 5일, 주말은 토·일 2일입니다. 선택하면 휴무일과 제5조 유급주휴일도 바뀝니다.";
+    if (label === parttimeWageLabel) return "비워 두면 계약 시작 연도의 고시 최저시급을 적용합니다. 더 높은 약정 시급은 숫자로 입력하세요.";
+    if (label === parttimePayDayLabel) return "근무한 달의 다음 달 임금 지급일을 선택하세요.";
+  }
   if (isEvaluation()) {
     if (label.endsWith("번 평가 점수")) return "1~5점 버튼을 누르거나 소수 첫째 자리까지 직접 입력하세요. 관찰하지 못한 항목은 비워 두고 사유를 기록하세요.";
     if (label.endsWith("횟수")) return "1~10회 버튼으로 입력할 수 있습니다. 0회 또는 10회를 넘는 횟수는 직접 입력하세요.";

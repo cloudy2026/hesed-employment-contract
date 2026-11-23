@@ -252,8 +252,8 @@ function evaluationContractSections() {
   if (duty === "기타") dutyDisplay.push(" (",evaluationField(evaluation.otherDuty,"기타 직무 입력"),")");
   const assessor = () => ["직책 ",evaluationField(evaluation.evaluatorRole)," · 성명 ",evaluationField(evaluation.evaluatorName)];
   const identity = () => evaluationLabelRow(["성명",evaluationField(evaluation.name)],["평가 일자",date(evaluation.date,"평가 일자")]);
-  const info = evaluationTable("evaluation-info",[17,33,17,33],element("tbody",{},
-    evaluationLabelRow(["사업장(매장명)",evaluationField(evaluation.store)],["성명",evaluationField(evaluation.name)]),
+  const info = evaluationTable("evaluation-info",[19,31,17,33],element("tbody",{},
+    evaluationLabelRow(["사업장 (매장명)",evaluationField(evaluation.store)],["성명",evaluationField(evaluation.name)]),
     evaluationLabelRow(["담당 직무",dutyDisplay]),
     evaluationLabelRow(["입사일",date(evaluation.hire,"평가 대상 입사일")],["평가 일자",date(evaluation.date,"평가 일자")]),
     evaluationLabelRow(["수습 기간",[date(evaluation.start,"수습 시작일")," ~ ",date(evaluation.end,"수습 종료일")," (",evaluationField(evaluation.months,"__"),"개월)"]]),
@@ -270,7 +270,7 @@ function evaluationContractSections() {
   const scoreEnd = element("tfoot",{},element("tr",{},element("th",{scope:"row",colSpan:2},"합계"),
     element("th",{className:"evaluation-points"},"50"),element("th",{className:"evaluation-points"},total)));
   const recordsHead = element("thead",{},element("tr",{},...evaluationRecordHeaders.map(label => element("th",{scope:"col"},label))));
-  const records = evaluationTable("evaluation-records",[21,29,25,25],recordsHead,
+  const records = evaluationTable("evaluation-records",[24,28,24,24],recordsHead,
     element("tbody",{},...evaluation.records.map(([legacyDate,...cells],index) => {
       const value = evaluation.recordDates[index].value || legacyDate.value;
       const iso = evaluationISODate(value);
@@ -288,16 +288,16 @@ function evaluationContractSections() {
       paragraph("작성 확인: " + score.count + "/10개 평가 · 10개 항목을 모두 작성하면 합계가 표시됩니다.")),
     "eval-page-two":element("section",{className:"evaluation-continuation"},
       element("header",{},element("h2",{},title),paragraph("근태 및 시정 요구 기록 · 종합 의견 · 최종 결정")),
-      evaluationTable("evaluation-info",[17,33,17,33],element("tbody",{},identity()))),
+      evaluationTable("evaluation-info",[19,31,17,33],element("tbody",{},identity()))),
     "eval-records":section("03  근태 및 시정 요구 기록",
-      evaluationTable("evaluation-info evaluation-attendance",[17,33,17,33],element("tbody",{},
+      evaluationTable("evaluation-info evaluation-attendance",[19,31,17,33],element("tbody",{},
         evaluationLabelRow(["근태 횟수",evaluation.counts.flatMap((field,index) =>
           [index ? "　 " : "",["지각","조퇴","결근"][index]," (",evaluationField(field,"__"),")회"])]))),
       paragraph("일시·구체적 행동·시정 요구 내용·개선 여부를 사실 중심으로 기록합니다."),records),
     "eval-opinion":section("04  종합 평가 의견",
       textBox("강점 및 보완이 필요한 부분 (구체적 사례와 개선 정도를 함께 기재)",evaluation.opinion)),
     "eval-decision":section("05  평가 결과 및 최종 결정",
-      evaluationTable("evaluation-info",[17,33,17,33],element("tbody",{},
+      evaluationTable("evaluation-info",[19,31,17,33],element("tbody",{},
         evaluationLabelRow(["총점",total + " / 50점"],["1점 항목",onePoint]))),
       paragraph("본채용 검토 기준 예시: 총점 35점 이상이며 1점 항목이 없음. 실제 기준은 사업장 기준에 따라 검토합니다."),
       element("div",{className:"evaluation-decision-options"},options(evaluation.decision,evaluationDecisions)),

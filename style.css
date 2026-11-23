@@ -452,8 +452,14 @@ html:not([data-workspace=guest]) .guest-only { display: none !important; }
 .selected { scroll-margin: 126px; }
 .paper ul { margin: 5px 0 0; padding-left: 22px; }
 .paper table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-.paper th, .paper td { border: 1.3px solid var(--table-rule); padding: 7px 9px; text-align: left; vertical-align: top; }
+.paper th, .paper td { border: 1.3px solid var(--table-rule); padding: 7px 11px; text-align: left; vertical-align: top; }
 .paper th { background: var(--doc-table); font-weight: 700; }
+.paper th, .paper .party-label {
+  letter-spacing: calc(var(--section-tracking, var(--contract-tracking, 0px)) * var(--print-scale, 1) + .065em);
+  word-spacing: .075em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .payroll-table { table-layout: fixed; font-variant-numeric: tabular-nums; }
 .payroll-table col.wage-item { width: 24%; }
 .payroll-table col.wage-amount { width: 20%; }
@@ -1382,3 +1388,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 @media screen and (max-width: 800px) {
   .paper .evaluation-records { min-width: 450px; }
 }
+
+html:not([data-workspace=staff]) .staff-only { display: none; }
+.team-header-actions .staff-only { display: inline-flex; align-items: center; text-decoration: none; }
+.paper .parttime-payroll :is(th,td) { vertical-align: middle; }
