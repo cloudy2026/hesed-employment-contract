@@ -47,6 +47,8 @@
     <div class="fields">
       <label>이름<input name="name" maxlength="60" required autocomplete="off" lang="ko"></label>
       <label>매장명<select name="store" required></select></label>
+      <label>연락처<input type="tel" name="phone" maxlength="40" autocomplete="off" placeholder="010-0000-0000"></label>
+      <label>이메일<input type="email" name="email" maxlength="254" autocomplete="off" placeholder="name@example.com"></label>
       <label>담당 업무<select name="role"><option value="">선택</option><option>홀</option><option>주방</option><option>사장</option><option>점장</option></select></label>
       <label>재직 상태<select name="employment"><option value="active">재직</option><option value="retired">퇴사</option></select></label>
       <label>입사일<input type="date" name="hired"></label>
@@ -55,7 +57,8 @@
       <label>계약 구분<select name="contractType"><option value="">선택</option><option value="insured">4대보험</option><option value="freelance">3.3%(프리랜서)</option></select></label>
       <label id="insured-field" hidden>4대보험 가입일<input type="date" name="insuredOn"></label>
       <label>작성 상태<select name="contract"><option value="missing">미작성</option><option value="draft">작성 중</option><option value="signed">서명 완료</option></select></label>
-      <label>계약 체결일<input type="date" name="signed"></label>
+      <label>최초 계약 체결일<input type="date" name="signed"></label>
+      <label>계약 갱신일<input type="date" name="renewed"></label>
       <label>계약 종료일<input type="date" name="contractEnd"></label>
     </div></fieldset>
     <fieldset><legend>보건증</legend><div class="fields">

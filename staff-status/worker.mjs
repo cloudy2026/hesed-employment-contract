@@ -82,7 +82,7 @@ async function getEditor(request, env) {
     .bind(await hash(value),Date.now()).first();
   return entry ? exchange(env,{action:"verify",sessionHash:entry.workflow_session}) : null;
 }
-const fields = "id, name, store, role, employment, hired, contract, signed, contract_end AS contractEnd, contract_type AS contractType, insured_on AS insuredOn, issued, expires, revision";
+const fields = "id, name, phone, email, renewed, store, role, employment, hired, contract, signed, contract_end AS contractEnd, contract_type AS contractType, insured_on AS insuredOn, issued, expires, revision";
 const readDirectory = async env => {
   const row = await env.DB.prepare("SELECT revision,payload FROM staff_store_directory WHERE id=1").first();
   return {revision:row.revision,stores:JSON.parse(row.payload)};
@@ -162,7 +162,7 @@ async function handle(request, env) {
     } catch (error) {
       return json({error:error instanceof SyntaxError ? "입력 내용을 확인해 주세요." : error.message},400);
     }
-    const existing = updateMatch ? await env.DB.prepare("SELECT store,contract_type AS contractType,insured_on AS insuredOn FROM employees WHERE id=?")
+    const existing = updateMatch ? await env.DB.prepare("SELECT store,phone,email,renewed,contract_type AS contractType,insured_on AS insuredOn FROM employees WHERE id=?")
       .bind(updateMatch[1]).first() : null;
     if (updateMatch && !existing) return json({error:"직원 정보를 찾을 수 없습니다."},404);
     if (row.store!==existing?.store) {
@@ -173,11 +173,13 @@ async function handle(request, env) {
     }
     const values = [row.name,row.store,row.role,row.employment,row.hired,row.contract,row.signed,row.contractEnd,
       row.issued,row.expires,input.contractType==null?existing?.contractType??"":row.contractType,
-      input.contractType==null?existing?.insuredOn??"":row.insuredOn,Date.now(),editor.name];
+      input.contractType==null?existing?.insuredOn??"":row.insuredOn,
+      ...["phone","email","renewed"].map(key=>input[key]==null ? existing?.[key]??"" : row[key]),
+      Date.now(),editor.name];
     const statement = newEmployee
-      ? env.DB.prepare("INSERT INTO employees (name,store,role,employment,hired,contract,signed,contract_end,issued,expires,contract_type,insured_on,updated_at,updated_by,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING " + fields)
+      ? env.DB.prepare("INSERT INTO employees (name,store,role,employment,hired,contract,signed,contract_end,issued,expires,contract_type,insured_on,phone,email,renewed,updated_at,updated_by,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING " + fields)
         .bind(...values,crypto.randomUUID())
-      : env.DB.prepare("UPDATE employees SET name=?,store=?,role=?,employment=?,hired=?,contract=?,signed=?,contract_end=?,issued=?,expires=?,contract_type=?,insured_on=?,updated_at=?,updated_by=?,revision=revision+1 WHERE id=? AND revision=? RETURNING " + fields)
+      : env.DB.prepare("UPDATE employees SET name=?,store=?,role=?,employment=?,hired=?,contract=?,signed=?,contract_end=?,issued=?,expires=?,contract_type=?,insured_on=?,phone=?,email=?,renewed=?,updated_at=?,updated_by=?,revision=revision+1 WHERE id=? AND revision=? RETURNING " + fields)
         .bind(...values,updateMatch[1],input.revision);
     const saved = await statement.first();
     return saved ? json({employee:saved},newEmployee ? 201 : 200) : json({error:"다른 사용자가 먼저 수정했습니다. 창을 닫고 새로고침한 뒤 다시 시도해 주세요."},409);

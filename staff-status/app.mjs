@@ -84,7 +84,8 @@ function render() {
     person.append(make("strong",record.name));
     if (record.role) person.append(make("small",record.role,"secondary"));
     contract.append(tag(contractStatus(record,today)));
-    if (record.signed) contract.append(make("small","체결 " + labelDate(record.signed),"secondary"));
+    if (record.signed) contract.append(make("small","최초 체결 " + labelDate(record.signed),"secondary"));
+    if (record.renewed) contract.append(make("small","갱신 " + labelDate(record.renewed),"secondary"));
     if (record.contractEnd) contract.append(make("small","종료 " + labelDate(record.contractEnd),"secondary"));
     certificate.append(tag(healthStatus(record,today)));
     if (record.issued) certificate.append(make("small","발급 " + labelDate(record.issued),"secondary"));

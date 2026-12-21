@@ -50,17 +50,22 @@ export function employee(value) {
     throw new Error("재직 상태와 계약서 상태를 선택해 주세요.");
   }
   const hired = dateField(value.hired, "입사일");
-  const signed = dateField(value.signed, "계약 체결일");
+  const signed = dateField(value.signed, "최초 계약 체결일");
+  const phone = field(value.phone ?? "",40,"연락처");
+  const email = field(value.email ?? "",254,"이메일");
+  if (email && !/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error("이메일 주소를 확인해 주세요.");
+  const renewed = dateField(value.renewed ?? "", "계약 갱신일");
+  if (signed && renewed && renewed < signed) throw new Error("계약 갱신일은 최초 계약 체결일보다 빠를 수 없습니다.");
   const contractEnd = dateField(value.contractEnd, "계약 종료일");
   const issued = dateField(value.issued, "보건증 발급일");
   const expires = issued ? expiryFromIssue(issued) : dateField(value.expires ?? "", "보건증 만료일");
   const contractType = value.contractType ?? "";
   if (contractType && !Object.hasOwn(contractTypes,contractType)) throw new Error("계약 구분을 확인해 주세요.");
   const insuredOn = contractType==="insured" ? dateField(value.insuredOn ?? "","4대보험 가입일") : "";
-  if (contract === "signed" && !signed) throw new Error("서명 완료인 경우 계약 체결일을 입력해 주세요.");
+  if (contract === "signed" && !signed) throw new Error("서명 완료인 경우 최초 계약 체결일을 입력해 주세요.");
   if (issued && expires && issued > expires) throw new Error("보건증 만료일은 발급일 이후여야 합니다.");
   return {name:field(value.name, 60, "이름", true), store:field(value.store, 80, "매장명", true),
-    role:field(value.role, 60, "담당 업무"), employment, hired, contract, signed, contractEnd, contractType, insuredOn, issued, expires};
+    role:field(value.role, 60, "담당 업무"), employment, hired, phone, email, contract, signed, renewed, contractEnd, contractType, insuredOn, issued, expires};
 }
 
 function due(date, today) {
