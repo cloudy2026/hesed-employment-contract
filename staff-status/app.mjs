@@ -1,8 +1,10 @@
-import {stores, employmentLabels, todayInSeoul, employee, contractStatus, healthStatus} from "./model.mjs";
+import {brands,employmentLabels,contractTypes,todayInSeoul,employee,expiryFromIssue,contractStatus,healthStatus} from "./model.mjs";
 
 const byId = id => document.getElementById(id);
 const dialog = byId("editor"), form = byId("edit-form"), message = byId("message");
-let data = [], storeFilter = "", current = null, ready = false, busy = false, loadSequence = 0;
+const storeDialog = byId("store-editor"), storeForm = byId("store-form");
+let data = [], directory = {stores:[],revision:0}, storeFilter = "", brandFilter = "", current = null;
+let ready = false, busy = false, loadSequence = 0;
 
 function make(tag, text = "", className = "") {
   const element = document.createElement(tag);
@@ -14,8 +16,11 @@ function setMessage(text) {
   message.textContent = text;
   message.hidden = !text;
 }
-const availableStores = () => [...new Set([...stores,...data.map(record => record.store)])];
+const availableStores = () => directory.stores.filter(store=>!store.archived);
+const storeBrand = name => directory.stores.find(store=>store.name===name)?.brand ?? "hesed";
 const labelDate = date => date ? date.replaceAll("-", ". ") : "—";
+const branchLabel = store => store.name.startsWith(brands[store.brand]+" ")
+  ? store.name.slice(brands[store.brand].length+1) : store.name;
 
 async function request(path, options) {
   const response = await fetch(path, {cache:"no-store", ...options});
@@ -30,38 +35,52 @@ function tag(status) {
 }
 function renderStores(today) {
   const active = data.filter(record => record.employment === "active");
-  const tiles = ["", ...availableStores()].map(store => {
-    const records = store ? active.filter(record => record.store === store) : active;
+  function tile(label,brand="",store="") {
+    const records = active.filter(record => (!brand || storeBrand(record.store)===brand) && (!store || record.store===store));
     const pending = records.filter(record => contractStatus(record,today).key !== "ok" || healthStatus(record,today).key !== "ok").length;
-    const button = make("button",store || "전체 매장","store");
+    const button = make("button",label,"store");
     button.type = "button";
-    button.setAttribute("aria-pressed",String(store === storeFilter));
+    button.setAttribute("aria-pressed",String(brand===brandFilter && store===storeFilter));
     button.append(make("small","재직 " + records.length + "명 · 서류 확인 " + pending + "명"));
     button.onclick = () => {
       storeFilter = store;
+      brandFilter = brand;
       render();
       byId("stores").querySelector('[aria-pressed="true"]')?.focus();
     };
     return button;
+  }
+  const groups = Object.entries(brands).map(([brand,label]) => {
+    const group = make("section","","store-group");
+    group.setAttribute("aria-label",label);
+    const heading = make("h3",label);
+    group.append(heading,tile(label+" 전체",brand),...availableStores().filter(store=>store.brand===brand)
+      .map(store=>tile(branchLabel(store),brand,store.name)));
+    return group;
   });
-  byId("stores").replaceChildren(...tiles);
+  byId("stores").replaceChildren(tile("전체 매장"),...groups);
 }
 function render() {
   const today = todayInSeoul();
   const employment = byId("employment").value, pending = byId("pending").value;
   const query = byId("query").value.trim().toLocaleLowerCase("ko");
   renderStores(today);
+  byId("hesed-logo").hidden = brandFilter==="karis";
+  byId("karis-logo").hidden = brandFilter==="hesed";
   const selected = data.filter(record =>
     (!storeFilter || record.store === storeFilter) &&
-    (employment === "all" || (employment ? record.employment === employment : record.employment !== "retired")) &&
+    (!brandFilter || storeBrand(record.store)===brandFilter) &&
+    (employment === "all" || record.employment===employment || (employment==="active"&&record.employment==="leave")) &&
     (!query || [record.name,record.role,record.store].some(value => value.toLocaleLowerCase("ko").includes(query))) &&
     (!pending || (pending === "contract" ? contractStatus(record,today) : healthStatus(record,today)).key !== "ok"));
   selected.sort((left,right) => left.store.localeCompare(right.store,"ko") || left.name.localeCompare(right.name,"ko"));
-  byId("list-title").textContent = storeFilter || "전체 매장";
+  byId("list-title").textContent = storeFilter || (brandFilter ? brands[brandFilter]+" 전체" : "전체 매장");
   byId("count").textContent = selected.length + "명";
   byId("empty").hidden = selected.length > 0;
   byId("rows").replaceChildren(...selected.map(record => {
     const tr = make("tr"), person = make("td"), contract = make("td"), certificate = make("td"), action = make("td");
+    const contractType = make("td",contractTypes[record.contractType] ?? "—");
+    if (record.insuredOn) contractType.append(make("small","가입 "+labelDate(record.insuredOn),"secondary"));
     person.append(make("strong",record.name));
     if (record.role) person.append(make("small",record.role,"secondary"));
     contract.append(tag(contractStatus(record,today)));
@@ -77,7 +96,7 @@ function render() {
     edit.onclick = () => open(record);
     action.append(edit);
     tr.append(person,make("td",record.store),make("td",employmentLabels[record.employment]),
-      make("td",labelDate(record.hired)),contract,certificate,action);
+      make("td",labelDate(record.hired)),contractType,contract,certificate,action);
     return tr;
   }));
 }
@@ -85,11 +104,25 @@ function render() {
 function open(record = null) {
   current = record;
   form.reset();
-  byId("store-list").replaceChildren(...availableStores().map(store => new Option(store,store)));
+  const storeOptions=availableStores().map(store=>new Option(store.name,store.name));
+  if (record && !storeOptions.some(option=>option.value===record.store)) {
+    storeOptions.push(new Option(record.store+" (목록에서 숨김)",record.store));
+  }
+  form.elements.store.replaceChildren(new Option("매장을 선택하세요",""),...storeOptions);
+  for (const name of ["role","employment"]) {
+    const control=form.elements[name];
+    control.querySelector("[data-legacy]")?.remove();
+    if (record?.[name] && ![...control.options].some(option=>option.value===record[name])) {
+      const option=new Option((name==="role"?record.role:employmentLabels[record.employment])+" (기존)",record[name]);
+      option.dataset.legacy="";
+      control.append(option);
+    }
+  }
   form.elements.store.value = storeFilter;
   if (record) for (const [name,value] of Object.entries(record)) {
     if (form.elements.namedItem(name)) form.elements.namedItem(name).value = value;
   }
+  syncInsurance();
   byId("dialog-title").textContent = record ? "직원·서류 현황 수정" : "직원 등록";
   byId("error").hidden = true;
   dialog.showModal();
@@ -99,15 +132,121 @@ async function load() {
   const sequence = ++loadSequence;
   try {
     const result = await request("/api/employees");
-    if (sequence !== loadSequence || dialog.open || busy) return;
+    if (sequence !== loadSequence || dialog.open || storeDialog.open || busy) return;
     data = result.employees;
+    directory = result.directory;
     byId("account").textContent = result.editor;
     byId("add").disabled = false;
+    byId("manage-stores").disabled = false;
     ready = true;
     render();
     setMessage("");
   } catch (error) { if (!ready) setMessage(error.message); }
 }
+
+function syncInsurance() {
+  const insured = form.elements.contractType.value==="insured";
+  byId("insured-field").hidden = !insured;
+  form.elements.insuredOn.disabled = !insured;
+}
+form.elements.contractType.addEventListener("change",syncInsurance);
+form.elements.issued.addEventListener("input",() => {
+  form.elements.expires.value = expiryFromIssue(form.elements.issued.value);
+});
+
+async function saveDirectory(stores) {
+  if (busy) return false;
+  const error=byId("store-error");
+  error.hidden=true;
+  busy=true;
+  loadSequence++;
+  try {
+    directory=await request("/api/stores",{
+      method:"PUT",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({stores,revision:directory.revision})
+    });
+    if (storeFilter && !availableStores().some(store=>store.name===storeFilter)) storeFilter="";
+    render();
+    showStoreManager();
+    setMessage("매장 목록을 저장했습니다.");
+    return true;
+  } catch(reason) {
+    error.textContent=reason.message;
+    error.hidden=false;
+    return false;
+  } finally { busy=false; }
+}
+
+function showStoreManager() {
+  function action(label,accessible,callback,disabled=false) {
+    const button=make("button",label);
+    button.type="button";
+    button.disabled=disabled;
+    button.setAttribute("aria-label",accessible);
+    button.onclick=callback;
+    return button;
+  }
+  const sections=Object.entries(brands).map(([brand,label])=>{
+    const part=make("section","","manage-brand");
+    const group=availableStores().filter(store=>store.brand===brand);
+    part.append(make("h3",label));
+    function move(store,sibling) {
+      const next=[...directory.stores];
+      const from=next.indexOf(store), to=next.indexOf(sibling);
+      [next[from],next[to]]=[next[to],next[from]];
+      saveDirectory(next);
+    }
+    function showRow(store,index) {
+      const row=make("div","","manage-store");
+      const controls=make("div","","actions store-actions");
+      if (!store.archived) controls.append(
+        action("↑",store.name+" 위로",()=>move(store,group[index-1]),index===0),
+        action("↓",store.name+" 아래로",()=>move(store,group[index+1]),index===group.length-1)
+      );
+      controls.append(action(store.archived?"복원":"삭제",store.name+(store.archived?" 복원":" 삭제"),()=>{
+        if (!store.archived && !confirm(store.name+"을(를) 매장 목록에서 삭제할까요? 등록된 직원은 전체 현황에서 계속 볼 수 있습니다.")) return;
+        saveDirectory(directory.stores.map(item=>item===store?{...item,archived:!item.archived}:item));
+      }));
+      row.append(make("span",branchLabel(store)),controls);
+      return row;
+    }
+    if (group.length) part.append(...group.map(showRow));
+    else part.append(make("p","등록된 매장이 없습니다.","message"));
+    const archived=directory.stores.filter(store=>store.brand===brand&&store.archived);
+    if (archived.length) {
+      const details=make("details");
+      details.append(make("summary","삭제한 매장 "+archived.length+"곳"),...archived.map(showRow));
+      part.append(details);
+    }
+    return part;
+  });
+  byId("store-manager").replaceChildren(...sections);
+}
+
+storeForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const brand=storeForm.elements.brand.value, branch=storeForm.elements.branch.value.trim();
+  if (!branch) return;
+  const name=branch.startsWith(brands[brand]+" ")?branch:brands[brand]+" "+branch;
+  const existing=directory.stores.find(store=>store.name===name);
+  if (existing && !existing.archived) {
+    byId("store-error").textContent="이미 등록된 매장입니다.";
+    byId("store-error").hidden=false;
+    return;
+  }
+  const next=existing?directory.stores.map(store=>store===existing?{...store,archived:false}:store)
+    :[...directory.stores,{name,brand,archived:false}];
+  if (await saveDirectory(next)) storeForm.elements.branch.value="";
+});
+byId("manage-stores").onclick=()=>{
+  byId("store-error").hidden=true;
+  storeForm.elements.brand.value=brandFilter||"hesed";
+  showStoreManager();
+  storeDialog.showModal();
+  storeForm.elements.branch.focus();
+};
+byId("close-stores").onclick=()=>{ if (!busy) storeDialog.close(); };
+storeDialog.addEventListener("cancel",event=>{ if (busy) event.preventDefault(); });
 
 form.addEventListener("submit",async event => {
   event.preventDefault();
@@ -155,4 +294,4 @@ theme.onclick = () => {
 };
 updateThemeLabel();
 load();
-document.addEventListener("visibilitychange",() => { if (document.visibilityState === "visible" && !dialog.open && !busy) load(); });
+document.addEventListener("visibilitychange",() => { if (document.visibilityState === "visible" && !dialog.open && !storeDialog.open && !busy) load(); });

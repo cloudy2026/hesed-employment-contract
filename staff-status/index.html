@@ -9,27 +9,36 @@
 </head>
 <body>
 <header class="top"><div class="shell bar">
-  <a class="brand" href="/">카츠헤세드 <span>직원·서류 관리</span></a>
+  <a class="brand brand-logos" href="/" aria-label="헤세드 직원·서류 현황">
+    <img id="hesed-logo" src="/hesed.svg" alt="카츠헤세드"><img id="karis-logo" src="/karis.svg" alt="카리스">
+  </a>
   <div class="actions"><span id="account"></span><button type="button" id="theme">라이트 모드</button><form action="/logout" method="post"><button type="submit">로그아웃</button></form></div>
 </div></header>
 <main class="shell">
-  <div class="heading"><div><h1>매장별 직원·서류 현황</h1><p>매장별 재직 인원, 근로계약서와 보건증 상태를 확인하세요.</p></div><button id="add" type="button" class="primary" disabled>＋ 직원 등록</button></div>
+  <div class="dashboard">
+    <aside class="panel store-sidebar" aria-labelledby="store-heading">
+      <div class="store-heading"><h2 id="store-heading">매장 현황</h2><button id="manage-stores" type="button" disabled>매장 관리</button></div>
+      <nav aria-label="매장별 보기" id="stores"></nav>
+    </aside>
+    <div class="dashboard-main">
+  <div class="heading"><div><h1>매장별 직원·서류 현황</h1><p>매장별 재직 인원, 근로계약서와 보건증 상태를 확인하세요.</p></div><button id="add" type="button" class="primary add-employee" disabled>＋ 직원 등록</button></div>
   <p id="message" role="status" class="message">현황을 불러오는 중입니다.</p>
-  <section aria-label="매장별 요약" id="stores" class="stores"></section>
   <section class="panel" aria-labelledby="list-title">
     <div class="table-head">
       <div><h2 id="list-title">전체 매장</h2><p id="count"></p></div>
       <div class="filters">
         <label>검색<input id="query" type="search" placeholder="직원 이름 또는 업무" lang="ko"></label>
-        <label>재직 상태<select id="employment"><option value="">재직·휴직</option><option value="active">재직</option><option value="leave">휴직</option><option value="retired">퇴사</option><option value="all">전체</option></select></label>
+        <label>재직 상태<select id="employment"><option value="active">재직</option><option value="retired">퇴사</option><option value="all">전체</option></select></label>
         <label>서류 상태<select id="pending"><option value="">전체</option><option value="contract">근로계약서 확인 필요</option><option value="health">보건증 확인 필요</option></select></label>
       </div>
     </div>
     <div class="table-scroll" tabindex="0" aria-label="직원 현황 표">
-      <table><thead><tr><th scope="col">이름 · 업무</th><th scope="col">매장</th><th scope="col">재직 상태</th><th scope="col">입사일</th><th scope="col">근로계약서</th><th scope="col">보건증</th><th scope="col">관리</th></tr></thead><tbody id="rows"></tbody></table>
+      <table><thead><tr><th scope="col">이름 · 업무</th><th scope="col">매장</th><th scope="col">재직 상태</th><th scope="col">입사일</th><th scope="col">계약 구분</th><th scope="col">근로계약서</th><th scope="col">보건증</th><th scope="col">관리</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
     <p class="empty" id="empty" hidden>표시할 직원이 없습니다.</p>
   </section>
+    </div>
+  </div>
 </main>
 <dialog id="editor" aria-labelledby="dialog-title">
 <form id="edit-form">
@@ -37,25 +46,38 @@
   <div class="dialog-body">
     <div class="fields">
       <label>이름<input name="name" maxlength="60" required autocomplete="off" lang="ko"></label>
-      <label>매장명<input name="store" maxlength="80" list="store-list" required autocomplete="off" lang="ko"></label>
-      <datalist id="store-list"></datalist>
-      <label>담당 업무<input name="role" maxlength="60" lang="ko"></label>
-      <label>재직 상태<select name="employment"><option value="active">재직</option><option value="leave">휴직</option><option value="retired">퇴사</option></select></label>
+      <label>매장명<select name="store" required></select></label>
+      <label>담당 업무<select name="role"><option value="">선택</option><option>홀</option><option>주방</option><option>사장</option><option>점장</option></select></label>
+      <label>재직 상태<select name="employment"><option value="active">재직</option><option value="retired">퇴사</option></select></label>
       <label>입사일<input type="date" name="hired"></label>
     </div>
     <fieldset><legend>근로계약서</legend><div class="fields">
+      <label>계약 구분<select name="contractType"><option value="">선택</option><option value="insured">4대보험</option><option value="freelance">3.3%(프리랜서)</option></select></label>
+      <label id="insured-field" hidden>4대보험 가입일<input type="date" name="insuredOn"></label>
       <label>작성 상태<select name="contract"><option value="missing">미작성</option><option value="draft">작성 중</option><option value="signed">서명 완료</option></select></label>
       <label>계약 체결일<input type="date" name="signed"></label>
       <label>계약 종료일<input type="date" name="contractEnd"></label>
     </div></fieldset>
     <fieldset><legend>보건증</legend><div class="fields">
       <label>발급일<input type="date" name="issued"></label>
-      <label>만료일<input type="date" name="expires"></label>
+      <label>만료일 (자동 계산)<input type="date" name="expires" readonly></label>
     </div></fieldset>
     <p id="error" role="alert" hidden></p>
   </div>
   <div class="dialog-foot"><button type="button" id="cancel">취소</button><button class="primary" id="save" type="submit">저장</button></div>
 </form>
+</dialog>
+<dialog id="store-editor" aria-labelledby="store-editor-title">
+  <div class="dialog-head"><h2 id="store-editor-title">매장 관리</h2><button type="button" id="close-stores" aria-label="닫기">×</button></div>
+  <div class="dialog-body">
+    <form id="store-form" class="store-form">
+      <label>브랜드<select name="brand"><option value="hesed">카츠헤세드</option><option value="karis">카리스</option></select></label>
+      <label>지점명<input name="branch" maxlength="70" required placeholder="예: 옥정점" lang="ko"></label>
+      <button type="submit" class="primary">＋ 매장 추가</button>
+    </form>
+    <p id="store-error" role="alert" hidden></p>
+    <div id="store-manager"></div>
+  </div>
 </dialog>
 </body>
 </html>

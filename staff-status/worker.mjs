@@ -1,4 +1,4 @@
-import {employee} from "./model.mjs";
+import {employee,directoryRows,expiryFromIssue} from "./model.mjs";
 
 // build.mjs supplies the assets map.
 const headers = {
@@ -44,14 +44,17 @@ async function exchange(env, data) {
   if (response.status===401) return null;
   if (!response.ok) throw new Error("Workflow sign-in failed");
   const account = await response.json();
-  return account.role==="admin" && typeof account.name==="string" &&
+  return ["admin","staff"].includes(account.role) && typeof account.name==="string" &&
     tokenFormat.test(account.sessionHash) && account.expiresAt>Date.now() ? account : null;
 }
 
-function beginLogin() {
+function beginLogin(url) {
+  const modes = {staff:"/employee",register:"/employee/register",admin:"/admin"};
+  const mode = url.searchParams.get("mode") ?? "admin";
+  if (!Object.hasOwn(modes,mode)) return redirect("/");
   const state = token();
   const next = "/finance-access?"+new URLSearchParams({app:"staff-status",state});
-  return redirect(workflow+"/admin?"+new URLSearchParams({next}),cookie(stateCookie,state,300,true));
+  return redirect(workflow+modes[mode]+"?"+new URLSearchParams({next}),cookie(stateCookie,state,300,true));
 }
 
 async function finishLogin(request, env, url) {
@@ -62,6 +65,7 @@ async function finishLogin(request, env, url) {
   }
   const account = await exchange(env,{action:"redeem",code,state});
   if (!account) return redirect("/?signin=retry",reset);
+  if (account.role!=="admin") return redirect("/?signin=admin",reset);
   const value = token(), oldToken = readCookie(request,sessionCookie), now = Date.now();
   await env.DB.batch([
     env.DB.prepare("DELETE FROM staff_sessions WHERE expires_at<=? OR token_hash=?").bind(now,oldToken?await hash(oldToken):""),
@@ -78,30 +82,69 @@ async function getEditor(request, env) {
     .bind(await hash(value),Date.now()).first();
   return entry ? exchange(env,{action:"verify",sessionHash:entry.workflow_session}) : null;
 }
-const fields = "id, name, store, role, employment, hired, contract, signed, contract_end AS contractEnd, issued, expires, revision";
+const fields = "id, name, store, role, employment, hired, contract, signed, contract_end AS contractEnd, contract_type AS contractType, insured_on AS insuredOn, issued, expires, revision";
+const readDirectory = async env => {
+  const row = await env.DB.prepare("SELECT revision,payload FROM staff_store_directory WHERE id=1").first();
+  return {revision:row.revision,stores:JSON.parse(row.payload)};
+};
+const normalizedEmployee = row => ({...row,expires:row.issued?expiryFromIssue(row.issued):row.expires});
+
+function sameOrigin(request,url) {
+  const origin = request.headers.get("Origin");
+  return origin===url.origin || ((!origin || origin==="null") && request.headers.get("Sec-Fetch-Site")==="same-origin");
+}
+
+async function updateDirectory(request,env) {
+  const raw=await request.text();
+  if (raw.length>45000) return json({error:"매장 목록이 너무 깁니다."},413);
+  let input, stores;
+  try {
+    input=JSON.parse(raw);
+    stores=directoryRows(input.stores);
+  } catch(error) {
+    return json({error:error instanceof SyntaxError?"매장 목록을 확인해 주세요.":error.message},400);
+  }
+  const current=await readDirectory(env);
+  const names=new Set(stores.map(store=>store.name));
+  if (current.revision!==input.revision || current.stores.some(store=>!names.has(store.name))) {
+    return json({error:"매장 목록이 변경됐습니다. 새로고침한 뒤 다시 시도해 주세요."},409);
+  }
+  const saved=await env.DB.prepare("UPDATE staff_store_directory SET payload=?, revision=revision+1 WHERE id=1 AND revision=? RETURNING revision")
+    .bind(JSON.stringify(stores),input.revision).first();
+  return saved?json({stores,revision:saved.revision}):json({error:"매장 목록이 변경됐습니다. 새로고침한 뒤 다시 시도해 주세요."},409);
+}
 
 async function handle(request, env) {
   const url = new URL(request.url);
   const {pathname} = url, {method} = request;
-  if (pathname==="/login" && method==="GET") return beginLogin();
+  if (pathname==="/login" && method==="GET") return beginLogin(url);
   if (pathname==="/session/complete" && method==="GET") return finishLogin(request,env,url);
   if (pathname==="/logout" && method==="POST") {
-    if (request.headers.get("Origin")!==url.origin) return json({error:"앱에서 다시 시도해 주세요."},403);
+    if (!sameOrigin(request,url)) return redirect("/");
     const value = readCookie(request,sessionCookie);
     if (value) await env.DB.prepare("DELETE FROM staff_sessions WHERE token_hash=?").bind(await hash(value)).run();
     return redirect("/",cookie(sessionCookie,"",0,true));
   }
   const dashboard = pathname==="/" || pathname==="/index.html";
-  const editor = dashboard || pathname.startsWith("/api/") ? await getEditor(request,env) : null;
+  const identity = dashboard || pathname.startsWith("/api/") ? await getEditor(request,env) : null;
+  const editor = identity?.role==="admin"?identity:null;
+  if (pathname==="/api/stores" && method==="PUT") {
+    if (!editor || !sameOrigin(request,url)) return json({error:"편집 권한을 확인해 주세요."},403);
+    if (!request.headers.get("Content-Type")?.startsWith("application/json")) return json({error:"입력 형식을 확인해 주세요."},415);
+    return updateDirectory(request,env);
+  }
   if (pathname === "/api/employees" && method === "GET") {
     if (!editor) return json({error:"업무보드 Admin 계정으로 로그인해 주세요."},401);
-    const {results} = await env.DB.prepare("SELECT " + fields + " FROM employees ORDER BY store, name, id").all();
-    return json({editor:editor.name,employees:results});
+    const [{results},directory] = await Promise.all([
+      env.DB.prepare("SELECT " + fields + " FROM employees ORDER BY store, name, id").all(),
+      readDirectory(env)
+    ]);
+    return json({editor:editor.name,employees:results.map(normalizedEmployee),directory});
   }
   const newEmployee = pathname === "/api/employees" && method === "POST";
   const updateMatch = method === "PUT" && pathname.match(/^\/api\/employees\/([0-9a-f-]{36})$/);
   if (newEmployee || updateMatch) {
-    if (!editor || request.headers.get("Origin") !== url.origin) {
+    if (!editor || !sameOrigin(request,url)) {
       return json({error:"편집 권한을 확인해 주세요."},403);
     }
     if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
@@ -119,12 +162,22 @@ async function handle(request, env) {
     } catch (error) {
       return json({error:error instanceof SyntaxError ? "입력 내용을 확인해 주세요." : error.message},400);
     }
+    const existing = updateMatch ? await env.DB.prepare("SELECT store,contract_type AS contractType,insured_on AS insuredOn FROM employees WHERE id=?")
+      .bind(updateMatch[1]).first() : null;
+    if (updateMatch && !existing) return json({error:"직원 정보를 찾을 수 없습니다."},404);
+    if (row.store!==existing?.store) {
+      const {stores}=await readDirectory(env);
+      if (!stores.some(store=>store.name===row.store&&!store.archived)) {
+        return json({error:"현재 등록된 매장을 선택해 주세요."},400);
+      }
+    }
     const values = [row.name,row.store,row.role,row.employment,row.hired,row.contract,row.signed,row.contractEnd,
-      row.issued,row.expires,Date.now(),editor.name];
+      row.issued,row.expires,input.contractType==null?existing?.contractType??"":row.contractType,
+      input.contractType==null?existing?.insuredOn??"":row.insuredOn,Date.now(),editor.name];
     const statement = newEmployee
-      ? env.DB.prepare("INSERT INTO employees (name,store,role,employment,hired,contract,signed,contract_end,issued,expires,updated_at,updated_by,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING " + fields)
+      ? env.DB.prepare("INSERT INTO employees (name,store,role,employment,hired,contract,signed,contract_end,issued,expires,contract_type,insured_on,updated_at,updated_by,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING " + fields)
         .bind(...values,crypto.randomUUID())
-      : env.DB.prepare("UPDATE employees SET name=?,store=?,role=?,employment=?,hired=?,contract=?,signed=?,contract_end=?,issued=?,expires=?,updated_at=?,updated_by=?,revision=revision+1 WHERE id=? AND revision=? RETURNING " + fields)
+      : env.DB.prepare("UPDATE employees SET name=?,store=?,role=?,employment=?,hired=?,contract=?,signed=?,contract_end=?,issued=?,expires=?,contract_type=?,insured_on=?,updated_at=?,updated_by=?,revision=revision+1 WHERE id=? AND revision=? RETURNING " + fields)
         .bind(...values,updateMatch[1],input.revision);
     const saved = await statement.first();
     return saved ? json({employee:saved},newEmployee ? 201 : 200) : json({error:"다른 사용자가 먼저 수정했습니다. 창을 닫고 새로고침한 뒤 다시 시도해 주세요."},409);
@@ -133,7 +186,14 @@ async function handle(request, env) {
   const asset = assets[dashboard ? (editor?"/index.html":"/login.html") : pathname];
   if (!asset || !["GET","HEAD"].includes(method)) return new Response("찾을 수 없는 페이지입니다.",{status:404,headers});
   const [type, content] = asset;
-  return new Response(method === "HEAD" ? null : content,{headers:{...headers,"Content-Type":type}});
+  const notice = url.searchParams.get("signin");
+  const loginNotice = notice==="admin" ? "직원·서류 현황은 Admin 계정으로 볼 수 있습니다."
+    : notice==="retry" ? "로그인 시간이 만료됐습니다. 다시 로그인해 주세요." : "";
+  const output = dashboard && !editor && loginNotice ? content.replace("<!-- login-notice -->",
+    '<p class="message" role="status">'+loginNotice+"</p>") : content;
+  return new Response(method === "HEAD" ? null : output,{
+    headers:{...headers,"Content-Type":type,...(dashboard&&editor?{"Referrer-Policy":"same-origin"}:{})}
+  });
 }
 
 export default {

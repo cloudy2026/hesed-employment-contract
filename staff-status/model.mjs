@@ -1,5 +1,6 @@
-export const stores = ["카츠헤세드 옥정점", "카츠헤세드 민락점", "카츠헤세드 송리단길점", "카츠헤세드 어린이대공원점", "카츠헤세드 혜화대학로점", "카츠헤세드 동대문점", "카리스 성수점"];
-export const employmentLabels = {active:"재직", leave:"휴직", retired:"퇴사"};
+export const brands = {hesed:"카츠헤세드",karis:"카리스"};
+export const employmentLabels = {active:"재직",leave:"휴직",retired:"퇴사"};
+export const contractTypes = {insured:"4대보험",freelance:"3.3%(프리랜서)"};
 export const contractLabels = {missing:"미작성", draft:"작성 중", signed:"서명 완료"};
 const formatDay = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
 export const todayInSeoul = () => formatDay.format(new Date());
@@ -23,6 +24,26 @@ function dateField(value, label) {
   return value;
 }
 
+export function expiryFromIssue(issued) {
+  if (!issued) return "";
+  const [year,month,day] = issued.split("-").map(Number);
+  const endOfMonth = new Date(Date.UTC(year+1,month,0)).getUTCDate();
+  return (year+1)+"-"+issued.slice(5,7)+"-"+String(Math.min(day,endOfMonth)).padStart(2,"0");
+}
+
+export function directoryRows(value) {
+  if (!Array.isArray(value) || value.length>300) throw new Error("매장 목록을 확인해 주세요.");
+  const names = new Set();
+  return value.map(store => {
+    const name = field(store?.name,80,"매장명",true);
+    if (names.has(name) || !Object.hasOwn(brands,store.brand) || typeof store.archived!=="boolean") {
+      throw new Error("중복된 매장명이나 매장 정보를 확인해 주세요.");
+    }
+    names.add(name);
+    return {name,brand:store.brand,archived:store.archived};
+  });
+}
+
 export function employee(value) {
   const {employment, contract} = value ?? {};
   if (!Object.hasOwn(employmentLabels, employment) || !Object.hasOwn(contractLabels, contract)) {
@@ -32,11 +53,14 @@ export function employee(value) {
   const signed = dateField(value.signed, "계약 체결일");
   const contractEnd = dateField(value.contractEnd, "계약 종료일");
   const issued = dateField(value.issued, "보건증 발급일");
-  const expires = dateField(value.expires, "보건증 만료일");
+  const expires = issued ? expiryFromIssue(issued) : dateField(value.expires ?? "", "보건증 만료일");
+  const contractType = value.contractType ?? "";
+  if (contractType && !Object.hasOwn(contractTypes,contractType)) throw new Error("계약 구분을 확인해 주세요.");
+  const insuredOn = contractType==="insured" ? dateField(value.insuredOn ?? "","4대보험 가입일") : "";
   if (contract === "signed" && !signed) throw new Error("서명 완료인 경우 계약 체결일을 입력해 주세요.");
   if (issued && expires && issued > expires) throw new Error("보건증 만료일은 발급일 이후여야 합니다.");
   return {name:field(value.name, 60, "이름", true), store:field(value.store, 80, "매장명", true),
-    role:field(value.role, 60, "담당 업무"), employment, hired, contract, signed, contractEnd, issued, expires};
+    role:field(value.role, 60, "담당 업무"), employment, hired, contract, signed, contractEnd, contractType, insuredOn, issued, expires};
 }
 
 function due(date, today) {
