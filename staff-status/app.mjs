@@ -110,7 +110,7 @@ function render() {
     const group=selected.filter(row=>category(row)===role);
     if (!group.length) continue;
     const header=make("tr"), title=make("th",(role==="other"?"기타 · 미지정":role)+"  ·  "+group.length+"명","role-title");
-    title.colSpan=8;
+    title.colSpan=7;
     header.append(title);
     rows.push(header);
     group.forEach((record,index) => {
@@ -144,7 +144,7 @@ function render() {
       edit.setAttribute("aria-label",record.name + " 수정");
       edit.onclick = () => open(record);
       action.append(edit);
-      tr.append(person,make("td",record.store),make("td",employmentLabels[record.employment]),
+      tr.append(person,make("td",employmentLabels[record.employment]),
         make("td",labelDate(record.hired)),contractType,contract,certificate,action);
       rows.push(tr);
     });
