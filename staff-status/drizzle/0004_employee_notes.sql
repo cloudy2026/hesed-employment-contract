@@ -1,0 +1,1 @@
+ALTER TABLE employees ADD COLUMN notes TEXT NOT NULL DEFAULT '';

@@ -65,7 +65,7 @@ export function employee(value) {
   if (contract === "signed" && !signed) throw new Error("서명 완료인 경우 최초 계약 체결일을 입력해 주세요.");
   if (issued && expires && issued > expires) throw new Error("보건증 만료일은 발급일 이후여야 합니다.");
   return {name:field(value.name, 60, "이름", true), store:field(value.store, 80, "매장명", true),
-    role:field(value.role, 60, "담당 업무"), employment, hired, phone, email, contract, signed, renewed, contractEnd, contractType, insuredOn, issued, expires};
+    role:field(value.role, 60, "담당 업무"), employment, hired, phone, email, notes:field(value.notes ?? "",2000,"특이사항"), contract, signed, renewed, contractEnd, contractType, insuredOn, issued, expires};
 }
 
 export function due(date, today) {

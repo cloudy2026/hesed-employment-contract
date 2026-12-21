@@ -144,6 +144,18 @@ function render() {
       edit.setAttribute("aria-label",record.name + " 수정");
       edit.onclick = () => open(record);
       action.append(edit);
+      if (record.notes) {
+        const note=make("button","특이사항","note-link");
+        note.type="button";
+        note.setAttribute("aria-label",record.name+" 특이사항 보기 및 수정");
+        note.onclick=()=>{
+          if (busy) return;
+          open(record);
+          form.elements.notes.focus();
+          form.elements.notes.scrollIntoView({block:"nearest"});
+        };
+        action.append(note);
+      }
       tr.append(person,make("td",employmentLabels[record.employment]),
         make("td",labelDate(record.hired)),contractType,contract,certificate,action);
       rows.push(tr);

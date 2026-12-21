@@ -19,7 +19,7 @@ h1{font-size:clamp(1.55rem,3vw,2.2rem);letter-spacing:-.04em}
 h2{font-size:1.1rem}
 .heading p,.table-head p,.secondary,.message{color:var(--muted);font-size:.875rem}
 .message{margin-block:13px}
-button,input,select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 10px;min-height:40px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 10px;min-height:40px}
 button{cursor:pointer;font-weight:700}
 button:disabled{cursor:default;opacity:.5}
 :focus-visible{outline:2px solid var(--blue);outline-offset:3px}
@@ -91,3 +91,6 @@ legend{padding-inline:5px;font-weight:750}
 [data-theme=light] .soon,[data-theme=light] .tag[data-level=soon]{color:#b64b00}
 [data-theme=light] .expired,[data-theme=light] .tag[data-level=expired]{color:#c52126}
 td .secondary{white-space:nowrap;font-size:1rem}
+.staff-notes{margin-top:14px;font-size:1rem}
+.staff-notes textarea{resize:vertical;line-height:1.6;min-width:0;width:100%;font-weight:400}
+.note-link{display:block;margin-top:5px;padding:3px 7px;min-height:30px;font-size:.875rem;color:var(--blue);background:var(--blue-bg);white-space:nowrap}
