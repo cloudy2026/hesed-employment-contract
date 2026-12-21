@@ -160,6 +160,22 @@ async function handle(request, env) {
     results.sort((a,b)=>(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity));
     return json({editor:editor.name,orderRevision:order.revision,employees:results.map(normalizedEmployee),directory});
   }
+  const retiredAction=method==="POST" && pathname.match(/^\/api\/employees\/([0-9a-f-]{36})\/(restore|purge)$/);
+  if (retiredAction) {
+    if (!editor || !sameOrigin(request,url)) return json({error:"편집 권한을 확인해 주세요."},403);
+    if (!request.headers.get("Content-Type")?.startsWith("application/json")) return json({error:"입력 형식을 확인해 주세요."},415);
+    const {revision,name,store}=await request.json().catch(()=>null) ?? {};
+    if (!Number.isSafeInteger(revision)||typeof name!=="string"||typeof store!=="string") return json({error:"직원 정보를 확인해 주세요."},400);
+    const match=" WHERE id=? AND revision=? AND name=? AND store=? AND employment='retired'";
+    const args=[retiredAction[1],revision,name,store];
+    const remove=retiredAction[2]==="purge";
+    const result=remove
+      ? await env.DB.prepare("DELETE FROM employees"+match+" RETURNING id").bind(...args).first()
+      : await env.DB.prepare("UPDATE employees SET employment='active',revision=revision+1,updated_at=?,updated_by=?"+match+" RETURNING "+fields)
+          .bind(Date.now(),editor.name,...args).first();
+    if (!result) return json({error:"퇴사자 정보가 변경되었습니다. 새로고침 후 다시 확인해 주세요."},409);
+    return json(remove?{deleted:true}:{employee:normalizedEmployee(result)});
+  }
   const newEmployee = pathname === "/api/employees" && method === "POST";
   const updateMatch = method === "PUT" && pathname.match(/^\/api\/employees\/([0-9a-f-]{36})$/);
   if (newEmployee || updateMatch) {

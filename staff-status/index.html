@@ -26,10 +26,15 @@
   <section class="panel" aria-labelledby="list-title">
     <div class="table-head">
       <div><h2 id="list-title">지점 현황</h2><p id="count"></p></div>
+      <div class="employment-tabs" role="group" aria-label="재직 상태">
+        <button type="button" data-status="active" aria-pressed="true">재직자</button>
+        <button type="button" data-status="retired" aria-pressed="false">퇴사자</button>
+        <button type="button" data-status="all" aria-pressed="false">전체</button>
+      </div>
       <div class="filters">
         <label>검색<input id="query" type="search" placeholder="직원 이름 또는 업무" lang="ko"></label>
         <label>담당 업무<select id="role-filter"><option value="">전체</option><option>사장</option><option>점장</option><option>주방</option><option>홀</option><option>아르바이트</option><option value="other">기타 · 미지정</option></select></label>
-        <label>재직 상태<select id="employment"><option value="active">재직</option><option value="retired">퇴사</option><option value="all">전체</option></select></label>
+
         <label>서류 상태<select id="pending"><option value="">전체</option><option value="contract">근로계약서 확인 필요</option><option value="health">보건증 확인 필요</option></select></label>
       </div>
     </div>

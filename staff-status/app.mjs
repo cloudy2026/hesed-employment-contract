@@ -84,12 +84,52 @@ async function swap(a,b) {
   } catch(error) { setMessage(error.message); }
   finally { busy=false; }
 }
+let employment="active";
+const tabs=document.querySelectorAll(".employment-tabs button");
+for (const tab of tabs) tab.onclick=()=>{
+  if (!ready || busy) return;
+  employment=tab.dataset.status;
+  for (const id of ["query","role-filter","pending"]) byId(id).value="";
+  render();
+  setMessage("");
+};
+
+async function retiredAction(record,remove) {
+  if (busy) return;
+  const who=record.store+" · "+record.name+" ("+(record.role||"업무 미지정")+", 입사 "+labelDate(record.hired)+")";
+  if (remove) {
+    const typed=prompt(who+"\n이 직원의 연락처, 계약·보건증 정보와 특이사항을 모두 삭제합니다. 복구할 수 없습니다.\n완전삭제하려면 직원 이름을 입력하세요.");
+    if (typed===null) return;
+    if (typed.trim()!==record.name) return setMessage("이름이 일치하지 않아 삭제하지 않았습니다.");
+  } else if (!confirm(who+"\n기존 기록을 유지하고 재직자로 복귀시킬까요?")) return;
+  busy=true;
+  loadSequence++;
+  try {
+    const result=await request("/api/employees/"+record.id+(remove?"/purge":"/restore"),{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({revision:record.revision,name:record.name,store:record.store})
+    });
+    data=remove?data.filter(row=>row.id!==record.id):data.map(row=>row.id===record.id?result.employee:row);
+    if (current?.id===record.id) {current=null;form.reset();}
+    render();
+    setMessage(remove?"퇴사자 기록을 완전히 삭제했습니다.":record.name+" 님이 재직자 목록으로 복귀했습니다.");
+  } catch(error) {setMessage(error.message);}
+  finally {busy=false;}
+}
+
 function render() {
   const today = todayInSeoul();
-  const employment = byId("employment").value, pending = byId("pending").value;
+  const pending = byId("pending").value;
   const query = byId("query").value.trim().toLocaleLowerCase("ko");
   selectBranch();
   renderStores(today);
+  const staff=data.filter(r=>r.store===storeFilter);
+  const retired=staff.filter(r=>r.employment==="retired").length;
+  const labels={active:"재직자 "+(staff.length-retired),retired:"퇴사자 "+retired,all:"전체 "+staff.length};
+  for (const tab of tabs) {
+    tab.textContent=labels[tab.dataset.status];
+    tab.setAttribute("aria-pressed",String(tab.dataset.status===employment));
+  }
   byId("hesed-logo").hidden = brandFilter==="karis";
   byId("karis-logo").hidden = brandFilter==="hesed";
   const roles=["사장","점장","주방","홀","아르바이트","other"];
@@ -155,6 +195,14 @@ function render() {
           form.elements.notes.scrollIntoView({block:"nearest"});
         };
         action.append(note);
+      }
+      if (record.employment==="retired") {
+        const restore=make("button","복귀","restore");
+        const purge=make("button","완전삭제","purge");
+        restore.type=purge.type="button";
+        restore.onclick=()=>retiredAction(record,false);
+        purge.onclick=()=>retiredAction(record,true);
+        action.append(restore,purge);
       }
       tr.append(person,make("td",employmentLabels[record.employment]),
         make("td",labelDate(record.hired)),contractType,contract,certificate,action);
@@ -353,7 +401,7 @@ form.addEventListener("submit",async event => {
 for (const id of ["close","cancel"]) byId(id).onclick = () => { if (!busy) dialog.close(); };
 dialog.addEventListener("cancel",event => { if (busy) event.preventDefault(); });
 byId("add").onclick = () => open();
-for (const id of ["query","employment","pending","role-filter"]) byId(id).addEventListener("input",() => { if (ready) render(); });
+for (const id of ["query","pending","role-filter"]) byId(id).addEventListener("input",() => { if (ready) render(); });
 try { if (localStorage.getItem("hesed-staff-theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}
 const theme = byId("theme");
 function updateThemeLabel() {

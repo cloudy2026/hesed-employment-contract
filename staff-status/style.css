@@ -94,3 +94,8 @@ td .secondary{white-space:nowrap;font-size:1rem}
 .staff-notes{margin-top:14px;font-size:1rem}
 .staff-notes textarea{resize:vertical;line-height:1.6;min-width:0;width:100%;font-weight:400}
 .note-link{display:block;margin-top:5px;padding:3px 7px;min-height:30px;font-size:.875rem;color:var(--blue);background:var(--blue-bg);white-space:nowrap}
+.employment-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.employment-tabs button[aria-pressed=true]{color:var(--gold-ink);background:var(--gold);border-color:transparent}
+.restore,.purge{display:block;margin-top:5px;font-size:.9rem;padding:4px 8px;min-height:33px;white-space:nowrap}
+.restore{color:var(--blue);background:var(--blue-bg)}
+.purge{color:var(--red);background:var(--red-bg)}
