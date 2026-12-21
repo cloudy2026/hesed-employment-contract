@@ -17,7 +17,13 @@ function setMessage(text) {
   message.hidden = !text;
 }
 const availableStores = () => directory.stores.filter(store=>!store.archived);
-const storeBrand = name => directory.stores.find(store=>store.name===name)?.brand ?? "hesed";
+function selectBranch() {
+  const stores=availableStores();
+  const selected=stores.find(s=>s.name===storeFilter) ?? stores.find(s=>s.brand===brandFilter) ?? stores[0];
+  storeFilter=selected?.name ?? "";
+  brandFilter=selected?.brand ?? "hesed";
+  byId("add").disabled=!selected;
+}
 const labelDate = date => date ? date.replaceAll("-", ". ") : "—";
 const branchLabel = store => store.name.startsWith(brands[store.brand]+" ")
   ? store.name.slice(brands[store.brand].length+1) : store.name;
@@ -35,8 +41,8 @@ function tag(status) {
 }
 function renderStores(today) {
   const active = data.filter(record => record.employment === "active");
-  function tile(label,brand="",store="") {
-    const records = active.filter(record => (!brand || storeBrand(record.store)===brand) && (!store || record.store===store));
+  function tile(label,brand,store) {
+    const records = active.filter(record => record.store===store);
     const pending = records.filter(record => contractStatus(record,today).key !== "ok" || healthStatus(record,today).key !== "ok").length;
     const button = make("button",label,"store");
     button.type = "button";
@@ -54,7 +60,7 @@ function renderStores(today) {
     const group = make("section","","store-group");
     group.setAttribute("aria-label",label);
     const heading = make("h3",label);
-    group.append(heading,tile(label+" 전체",brand),...availableStores().filter(store=>store.brand===brand)
+    group.append(heading,...availableStores().filter(store=>store.brand===brand)
       .map(store=>tile(branchLabel(store),brand,store.name)));
     return group;
   });
@@ -82,6 +88,7 @@ function render() {
   const today = todayInSeoul();
   const employment = byId("employment").value, pending = byId("pending").value;
   const query = byId("query").value.trim().toLocaleLowerCase("ko");
+  selectBranch();
   renderStores(today);
   byId("hesed-logo").hidden = brandFilter==="karis";
   byId("karis-logo").hidden = brandFilter==="hesed";
@@ -90,13 +97,12 @@ function render() {
   const filter=byId("role-filter").value;
   const selected = data.filter(record =>
     (!filter || category(record)===filter) &&
-    (!storeFilter || record.store === storeFilter) &&
-    (!brandFilter || storeBrand(record.store)===brandFilter) &&
+    record.store === storeFilter &&
     (employment === "all" || record.employment===employment || (employment==="active"&&record.employment==="leave")) &&
     (!query || [record.name,record.role,record.store].some(value => value.toLocaleLowerCase("ko").includes(query))) &&
     (!pending || (pending === "contract" ? contractStatus(record,today) : healthStatus(record,today)).key !== "ok"));
 
-  byId("list-title").textContent = storeFilter || brands[brandFilter]+" 전체";
+  byId("list-title").textContent = storeFilter || "매장 관리에서 지점을 추가해 주세요";
   byId("count").textContent = selected.length + "명";
   byId("empty").hidden = selected.length > 0;
   const rows=[];
@@ -193,7 +199,6 @@ async function load() {
     data = result.employees;
     directory = result.directory;
     byId("account").textContent = result.editor;
-    byId("add").disabled = false;
     byId("manage-stores").disabled = false;
     ready = true;
     render();
@@ -222,7 +227,6 @@ async function saveDirectory(stores) {
       method:"PUT",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({stores,revision:directory.revision})
     });
-    if (storeFilter && !availableStores().some(store=>store.name===storeFilter)) storeFilter="";
     render();
     showStoreManager();
     setMessage("매장 목록을 저장했습니다.");
@@ -261,7 +265,7 @@ function showStoreManager() {
         action("↓",store.name+" 아래로",()=>move(store,group[index+1]),index===group.length-1)
       );
       controls.append(action(store.archived?"복원":"삭제",store.name+(store.archived?" 복원":" 삭제"),()=>{
-        if (!store.archived && !confirm(store.name+"을(를) 매장 목록에서 삭제할까요? 등록된 직원은 전체 현황에서 계속 볼 수 있습니다.")) return;
+        if (!store.archived && !confirm(store.name+"을(를) 매장 목록에서 삭제할까요? 직원 기록은 유지되며 매장을 복원하면 다시 볼 수 있습니다.")) return;
         saveDirectory(directory.stores.map(item=>item===store?{...item,archived:!item.archived}:item));
       }));
       row.append(make("span",branchLabel(store)),controls);
