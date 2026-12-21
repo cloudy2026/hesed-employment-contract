@@ -21,19 +21,20 @@
       <nav aria-label="매장별 보기" id="stores"></nav>
     </aside>
     <div class="dashboard-main">
-  <div class="heading"><div><h1>매장별 직원·서류 현황</h1><p>매장별 재직 인원, 근로계약서와 보건증 상태를 확인하세요.</p></div><button id="add" type="button" class="primary add-employee" disabled>＋ 직원 등록</button></div>
+  <div class="heading"><div><h1>매장별 직원·서류 현황</h1><p><span class="soon">● 30일 이내</span>　<span class="expired">● 기한 지남</span>　같은 업무 안에서 ↑ ↓로 순서를 바꿀 수 있습니다.</p></div><button id="add" type="button" class="primary add-employee" disabled>＋ 직원 등록</button></div>
   <p id="message" role="status" class="message">현황을 불러오는 중입니다.</p>
   <section class="panel" aria-labelledby="list-title">
     <div class="table-head">
       <div><h2 id="list-title">전체 매장</h2><p id="count"></p></div>
       <div class="filters">
         <label>검색<input id="query" type="search" placeholder="직원 이름 또는 업무" lang="ko"></label>
+        <label>담당 업무<select id="role-filter"><option value="">전체</option><option>홀</option><option>주방</option><option>사장</option><option>점장</option><option>아르바이트</option><option value="other">기타 · 미지정</option></select></label>
         <label>재직 상태<select id="employment"><option value="active">재직</option><option value="retired">퇴사</option><option value="all">전체</option></select></label>
         <label>서류 상태<select id="pending"><option value="">전체</option><option value="contract">근로계약서 확인 필요</option><option value="health">보건증 확인 필요</option></select></label>
       </div>
     </div>
     <div class="table-scroll" tabindex="0" aria-label="직원 현황 표">
-      <table><thead><tr><th scope="col">이름 · 업무</th><th scope="col">매장</th><th scope="col">재직 상태</th><th scope="col">입사일</th><th scope="col">계약 구분</th><th scope="col">근로계약서</th><th scope="col">보건증</th><th scope="col">관리</th></tr></thead><tbody id="rows"></tbody></table>
+      <table><thead><tr><th scope="col">이름 · 순서</th><th scope="col">매장</th><th scope="col">재직 상태</th><th scope="col">입사일</th><th scope="col">계약 구분</th><th scope="col">근로계약서</th><th scope="col">보건증</th><th scope="col">관리</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
     <p class="empty" id="empty" hidden>표시할 직원이 없습니다.</p>
   </section>
@@ -49,7 +50,7 @@
       <label>매장명<select name="store" required></select></label>
       <label>연락처<input type="tel" name="phone" maxlength="40" autocomplete="off" placeholder="010-0000-0000"></label>
       <label>이메일<input type="email" name="email" maxlength="254" autocomplete="off" placeholder="name@example.com"></label>
-      <label>담당 업무<select name="role"><option value="">선택</option><option>홀</option><option>주방</option><option>사장</option><option>점장</option></select></label>
+      <label>담당 업무<select name="role"><option value="">선택</option><option>홀</option><option>주방</option><option>사장</option><option>점장</option><option>아르바이트</option></select></label>
       <label>재직 상태<select name="employment"><option value="active">재직</option><option value="retired">퇴사</option></select></label>
       <label>입사일<input type="date" name="hired"></label>
     </div>
@@ -59,7 +60,7 @@
       <label>작성 상태<select name="contract"><option value="missing">미작성</option><option value="draft">작성 중</option><option value="signed">서명 완료</option></select></label>
       <label>최초 계약 체결일<input type="date" name="signed"></label>
       <label>계약 갱신일<input type="date" name="renewed"></label>
-      <label>계약 종료일<input type="date" name="contractEnd"></label>
+      <label>계약 종료일 (자동 계산)<input type="date" name="contractEnd" readonly></label>
     </div></fieldset>
     <fieldset><legend>보건증</legend><div class="fields">
       <label>발급일<input type="date" name="issued"></label>

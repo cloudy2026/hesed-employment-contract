@@ -50,13 +50,13 @@ export function employee(value) {
     throw new Error("재직 상태와 계약서 상태를 선택해 주세요.");
   }
   const hired = dateField(value.hired, "입사일");
-  const signed = dateField(value.signed, "최초 계약 체결일");
+  const signed = dateField(value.signed ?? "", "최초 계약 체결일") || hired;
   const phone = field(value.phone ?? "",40,"연락처");
   const email = field(value.email ?? "",254,"이메일");
   if (email && !/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error("이메일 주소를 확인해 주세요.");
   const renewed = dateField(value.renewed ?? "", "계약 갱신일");
   if (signed && renewed && renewed < signed) throw new Error("계약 갱신일은 최초 계약 체결일보다 빠를 수 없습니다.");
-  const contractEnd = dateField(value.contractEnd, "계약 종료일");
+  const contractEnd = expiryFromIssue(renewed || signed) || dateField(value.contractEnd ?? "", "계약 종료일");
   const issued = dateField(value.issued, "보건증 발급일");
   const expires = issued ? expiryFromIssue(issued) : dateField(value.expires ?? "", "보건증 만료일");
   const contractType = value.contractType ?? "";
@@ -68,7 +68,7 @@ export function employee(value) {
     role:field(value.role, 60, "담당 업무"), employment, hired, phone, email, contract, signed, renewed, contractEnd, contractType, insuredOn, issued, expires};
 }
 
-function due(date, today) {
+export function due(date, today) {
   if (!date) return null;
   const days = Math.round((Date.parse(date + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000);
   if (days < 0) return {key:"expired", label:"만료"};
@@ -77,7 +77,13 @@ function due(date, today) {
 }
 
 export function contractStatus(row, today) {
-  if (row.contract === "signed") return due(row.contractEnd, today) ?? {key:"ok",label:"서명 완료"};
+  const end = due(row.contractEnd,today);
+  if (end) return {...end,label:end.label.replace("만료","계약 종료")};
+  if (row.renewed && row.renewed >= today) {
+    const renewal = due(row.renewed,today);
+    if (renewal) return {...renewal,label:renewal.label.replace("만료","갱신")};
+  }
+  if (row.contract === "signed") return {key:"ok",label:"서명 완료"};
   return {key:"pending",label:contractLabels[row.contract]};
 }
 

@@ -87,7 +87,9 @@ const readDirectory = async env => {
   const row = await env.DB.prepare("SELECT revision,payload FROM staff_store_directory WHERE id=1").first();
   return {revision:row.revision,stores:JSON.parse(row.payload)};
 };
-const normalizedEmployee = row => ({...row,expires:row.issued?expiryFromIssue(row.issued):row.expires});
+const normalizedEmployee = row => ({...row,signed:row.signed||row.hired,
+  contractEnd:expiryFromIssue(row.renewed||row.signed||row.hired)||row.contractEnd,
+  expires:row.issued?expiryFromIssue(row.issued):row.expires});
 
 function sameOrigin(request,url) {
   const origin = request.headers.get("Origin");
@@ -133,13 +135,30 @@ async function handle(request, env) {
     if (!request.headers.get("Content-Type")?.startsWith("application/json")) return json({error:"입력 형식을 확인해 주세요."},415);
     return updateDirectory(request,env);
   }
+  if (pathname==="/api/order" && method==="PUT") {
+    if (!editor || !sameOrigin(request,url)) return json({error:"편집 권한을 확인해 주세요."},403);
+    if (!request.headers.get("Content-Type")?.startsWith("application/json")) return json({error:"입력 형식을 확인해 주세요."},415);
+    const {ids,revision}=await request.json().catch(()=>null) ?? {};
+    const {results}=await env.DB.prepare("SELECT id FROM employees").all();
+    const unique=new Set(Array.isArray(ids)?ids:[]);
+    if (!Array.isArray(ids)||!Number.isSafeInteger(revision)||ids.length!==results.length||
+        unique.size!==ids.length||results.some(row=>!unique.has(row.id))) {
+      return json({error:"직원 목록이 변경됐습니다. 새로고침 후 다시 시도해 주세요."},409);
+    }
+    const saved=await env.DB.prepare("UPDATE staff_order SET ids=?,revision=revision+1 WHERE id=1 AND revision=? RETURNING revision")
+      .bind(JSON.stringify(ids),revision).first();
+    return saved ? json(saved) : json({error:"순서가 변경됐습니다. 새로고침 후 다시 시도해 주세요."},409);
+  }
   if (pathname === "/api/employees" && method === "GET") {
     if (!editor) return json({error:"업무보드 Admin 계정으로 로그인해 주세요."},401);
-    const [{results},directory] = await Promise.all([
+    const [{results},directory,order] = await Promise.all([
       env.DB.prepare("SELECT " + fields + " FROM employees ORDER BY store, name, id").all(),
-      readDirectory(env)
+      readDirectory(env),
+      env.DB.prepare("SELECT ids,revision FROM staff_order WHERE id=1").first()
     ]);
-    return json({editor:editor.name,employees:results.map(normalizedEmployee),directory});
+    const ranks=new Map(JSON.parse(order.ids).map((id,i)=>[id,i]));
+    results.sort((a,b)=>(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity));
+    return json({editor:editor.name,orderRevision:order.revision,employees:results.map(normalizedEmployee),directory});
   }
   const newEmployee = pathname === "/api/employees" && method === "POST";
   const updateMatch = method === "PUT" && pathname.match(/^\/api\/employees\/([0-9a-f-]{36})$/);
@@ -171,6 +190,7 @@ async function handle(request, env) {
         return json({error:"현재 등록된 매장을 선택해 주세요."},400);
       }
     }
+    if (input.renewed==null && existing?.renewed) row.contractEnd=expiryFromIssue(existing.renewed);
     const values = [row.name,row.store,row.role,row.employment,row.hired,row.contract,row.signed,row.contractEnd,
       row.issued,row.expires,input.contractType==null?existing?.contractType??"":row.contractType,
       input.contractType==null?existing?.insuredOn??"":row.insuredOn,

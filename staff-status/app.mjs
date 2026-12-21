@@ -1,4 +1,4 @@
-import {brands,employmentLabels,contractTypes,todayInSeoul,employee,expiryFromIssue,contractStatus,healthStatus} from "./model.mjs";
+import {brands,employmentLabels,contractTypes,todayInSeoul,employee,due,expiryFromIssue,contractStatus,healthStatus} from "./model.mjs";
 
 const byId = id => document.getElementById(id);
 const dialog = byId("editor"), form = byId("edit-form"), message = byId("message");
@@ -60,6 +60,24 @@ function renderStores(today) {
   });
   byId("stores").replaceChildren(tile("전체 매장"),...groups);
 }
+let orderRevision;
+async function swap(a,b) {
+  if (busy) return;
+  busy=true;
+  loadSequence++;
+  const next=data.slice();
+  const i=data.indexOf(a), j=data.indexOf(b);
+  [next[i],next[j]]=[b,a];
+  try {
+    const result=await request("/api/order",{method:"PUT",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ids:next.map(row=>row.id),revision:orderRevision})});
+    orderRevision=result.revision;
+    data=next;
+    render();
+    setMessage("직원 순서를 저장했습니다.");
+  } catch(error) { setMessage(error.message); }
+  finally { busy=false; }
+}
 function render() {
   const today = todayInSeoul();
   const employment = byId("employment").value, pending = byId("pending").value;
@@ -67,42 +85,79 @@ function render() {
   renderStores(today);
   byId("hesed-logo").hidden = brandFilter==="karis";
   byId("karis-logo").hidden = brandFilter==="hesed";
+  const roles=["홀","주방","사장","점장","아르바이트","other"];
+  const category=r=>roles.includes(r.role)?r.role:"other";
+  const filter=byId("role-filter").value;
   const selected = data.filter(record =>
+    (!filter || category(record)===filter) &&
     (!storeFilter || record.store === storeFilter) &&
     (!brandFilter || storeBrand(record.store)===brandFilter) &&
     (employment === "all" || record.employment===employment || (employment==="active"&&record.employment==="leave")) &&
     (!query || [record.name,record.role,record.store].some(value => value.toLocaleLowerCase("ko").includes(query))) &&
     (!pending || (pending === "contract" ? contractStatus(record,today) : healthStatus(record,today)).key !== "ok"));
-  selected.sort((left,right) => left.store.localeCompare(right.store,"ko") || left.name.localeCompare(right.name,"ko"));
+
   byId("list-title").textContent = storeFilter || (brandFilter ? brands[brandFilter]+" 전체" : "전체 매장");
   byId("count").textContent = selected.length + "명";
   byId("empty").hidden = selected.length > 0;
-  byId("rows").replaceChildren(...selected.map(record => {
-    const tr = make("tr"), person = make("td"), contract = make("td"), certificate = make("td"), action = make("td");
-    const contractType = make("td",contractTypes[record.contractType] ?? "—");
-    if (record.insuredOn) contractType.append(make("small","가입 "+labelDate(record.insuredOn),"secondary"));
-    person.append(make("strong",record.name));
-    if (record.role) person.append(make("small",record.role,"secondary"));
-    contract.append(tag(contractStatus(record,today)));
-    if (record.signed) contract.append(make("small","최초 체결 " + labelDate(record.signed),"secondary"));
-    if (record.renewed) contract.append(make("small","갱신 " + labelDate(record.renewed),"secondary"));
-    if (record.contractEnd) contract.append(make("small","종료 " + labelDate(record.contractEnd),"secondary"));
-    certificate.append(tag(healthStatus(record,today)));
-    if (record.issued) certificate.append(make("small","발급 " + labelDate(record.issued),"secondary"));
-    if (record.expires) certificate.append(make("small","만료 " + labelDate(record.expires),"secondary"));
-    const edit = make("button","수정");
-    edit.type = "button";
-    edit.id = "employee-" + record.id;
-    edit.setAttribute("aria-label",record.name + " 수정");
-    edit.onclick = () => open(record);
-    action.append(edit);
-    tr.append(person,make("td",record.store),make("td",employmentLabels[record.employment]),
-      make("td",labelDate(record.hired)),contractType,contract,certificate,action);
-    return tr;
-  }));
+  const rows=[];
+  for (const role of roles) {
+    const group=selected.filter(row=>category(row)===role);
+    if (!group.length) continue;
+    const header=make("tr"), title=make("th",(role==="other"?"기타 · 미지정":role)+"  ·  "+group.length+"명","role-title");
+    title.colSpan=8;
+    header.append(title);
+    rows.push(header);
+    group.forEach((record,index) => {
+      const tr = make("tr"), person = make("td"), contract = make("td"), certificate = make("td"), action = make("td");
+      const contractType = make("td",contractTypes[record.contractType] ?? "—");
+      if (record.insuredOn) contractType.append(make("small","가입 "+labelDate(record.insuredOn),"secondary"));
+      person.append(make("strong",record.name));
+      if (group.length>1) {
+        const controls=make("div","","move");
+        for (const step of [-1,1]) {
+          const button=make("button",step<0?"↑":"↓");
+          button.type="button";
+          button.setAttribute("aria-label",record.name+(step<0?" 위로":" 아래로"));
+          button.disabled=!group[index+step];
+          button.onclick=()=>swap(record,group[index+step]);
+          controls.append(button);
+        }
+        person.append(controls);
+      }
+      if (role==="other" && record.role) person.append(make("small",record.role,"secondary"));
+      contract.append(tag(contractStatus(record,today)));
+      if (record.signed) contract.append(make("small","최초 체결 " + labelDate(record.signed),"secondary"));
+      if (record.renewed) contract.append(make("small","갱신 " + labelDate(record.renewed),"secondary "+(record.renewed>=today?due(record.renewed,today)?.key??"":"")));
+      if (record.contractEnd) contract.append(make("small","종료 " + labelDate(record.contractEnd),"secondary "+(due(record.contractEnd,today)?.key??"")));
+      certificate.append(tag(healthStatus(record,today)));
+      if (record.issued) certificate.append(make("small","발급 " + labelDate(record.issued),"secondary"));
+      if (record.expires) certificate.append(make("small","만료 " + labelDate(record.expires),"secondary "+(due(record.expires,today)?.key??"")));
+      const edit = make("button","수정");
+      edit.type = "button";
+      edit.id = "employee-" + record.id;
+      edit.setAttribute("aria-label",record.name + " 수정");
+      edit.onclick = () => open(record);
+      action.append(edit);
+      tr.append(person,make("td",record.store),make("td",employmentLabels[record.employment]),
+        make("td",labelDate(record.hired)),contractType,contract,certificate,action);
+      rows.push(tr);
+    });
+  }
+  byId("rows").replaceChildren(...rows);
 }
 
+function syncDates() {
+  const fields=form.elements;
+  fields.contractEnd.value=expiryFromIssue(fields.renewed.value||fields.signed.value||fields.hired.value);
+}
+form.elements.hired.oninput=()=>{
+  form.elements.signed.value=form.elements.hired.value;
+  syncDates();
+};
+form.elements.signed.oninput=syncDates;
+form.elements.renewed.oninput=syncDates;
 function open(record = null) {
+  if (busy) return;
   current = record;
   form.reset();
   const storeOptions=availableStores().map(store=>new Option(store.name,store.name));
@@ -134,6 +189,7 @@ async function load() {
   try {
     const result = await request("/api/employees");
     if (sequence !== loadSequence || dialog.open || storeDialog.open || busy) return;
+    orderRevision=result.orderRevision;
     data = result.employees;
     directory = result.directory;
     byId("account").textContent = result.editor;
@@ -281,7 +337,7 @@ form.addEventListener("submit",async event => {
 for (const id of ["close","cancel"]) byId(id).onclick = () => { if (!busy) dialog.close(); };
 dialog.addEventListener("cancel",event => { if (busy) event.preventDefault(); });
 byId("add").onclick = () => open();
-for (const id of ["query","employment","pending"]) byId(id).addEventListener("input",() => { if (ready) render(); });
+for (const id of ["query","employment","pending","role-filter"]) byId(id).addEventListener("input",() => { if (ready) render(); });
 try { if (localStorage.getItem("hesed-staff-theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}
 const theme = byId("theme");
 function updateThemeLabel() {
