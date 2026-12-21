@@ -3,7 +3,7 @@ import {brands,employmentLabels,contractTypes,todayInSeoul,employee,due,expiryFr
 const byId = id => document.getElementById(id);
 const dialog = byId("editor"), form = byId("edit-form"), message = byId("message");
 const storeDialog = byId("store-editor"), storeForm = byId("store-form");
-let data = [], directory = {stores:[],revision:0}, storeFilter = "", brandFilter = "", current = null;
+let data = [], directory = {stores:[],revision:0}, storeFilter = "", brandFilter = "hesed", current = null;
 let ready = false, busy = false, loadSequence = 0;
 
 function make(tag, text = "", className = "") {
@@ -58,7 +58,7 @@ function renderStores(today) {
       .map(store=>tile(branchLabel(store),brand,store.name)));
     return group;
   });
-  byId("stores").replaceChildren(tile("전체 매장"),...groups);
+  byId("stores").replaceChildren(...groups);
 }
 let orderRevision;
 async function swap(a,b) {
@@ -85,7 +85,7 @@ function render() {
   renderStores(today);
   byId("hesed-logo").hidden = brandFilter==="karis";
   byId("karis-logo").hidden = brandFilter==="hesed";
-  const roles=["홀","주방","사장","점장","아르바이트","other"];
+  const roles=["사장","점장","주방","홀","아르바이트","other"];
   const category=r=>roles.includes(r.role)?r.role:"other";
   const filter=byId("role-filter").value;
   const selected = data.filter(record =>
@@ -96,7 +96,7 @@ function render() {
     (!query || [record.name,record.role,record.store].some(value => value.toLocaleLowerCase("ko").includes(query))) &&
     (!pending || (pending === "contract" ? contractStatus(record,today) : healthStatus(record,today)).key !== "ok"));
 
-  byId("list-title").textContent = storeFilter || (brandFilter ? brands[brandFilter]+" 전체" : "전체 매장");
+  byId("list-title").textContent = storeFilter || brands[brandFilter]+" 전체";
   byId("count").textContent = selected.length + "명";
   byId("empty").hidden = selected.length > 0;
   const rows=[];

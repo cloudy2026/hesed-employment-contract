@@ -77,7 +77,6 @@ legend{padding-inline:5px;font-weight:750}
   .dashboard{grid-template-columns:1fr;gap:10px}
   .store-sidebar{position:static;max-height:230px}
   #stores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
-  #stores>.store{grid-column:1/-1}
   .store-group{margin-top:0}
 }
 @media(max-width:480px){.store-form{grid-template-columns:1fr 1fr}.store-form button{grid-column:1/-1}}
