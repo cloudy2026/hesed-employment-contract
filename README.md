@@ -1,10 +1,10 @@
 # 헤세드 재료 원가율 계산기
 
-[운영 사이트](https://hesed-ingredient-cost.wirysnail131.chatgpt.site/)는 소유자 전용입니다. 원본 엑셀, 메뉴별 레시피, 원가 자료, 운영 데이터베이스는 저장소에 포함하지 않습니다.
+[운영 사이트](https://hesed-ingredient-cost.wirysnail131.chatgpt.site/)는 공개 조회와 임시 계산을 지원합니다. 원본 엑셀, 메뉴별 레시피, 원가 자료, 운영 데이터베이스는 저장소에 포함하지 않습니다.
 
 ## 빌드
 
-Node.js 24에서 `node build.mjs`를 실행하면 `dist/server/index.js`가 생성됩니다. 초기 자료가 없으면 빈 메뉴 목록으로 시작합니다. 자체 배포 시 D1 데이터베이스를 DB로 바인딩하고 drizzle의 SQL을 적용합니다. 이 앱은 호스팅 서비스의 비공개 접근 제어를 사용합니다. 인증 없이 공개 서버에 배포하면 방문자가 데이터를 읽고 변경할 수 있습니다.
+Node.js 24에서 `node build.mjs`를 실행하면 `dist/server/index.js`가 생성됩니다. 초기 자료가 없으면 빈 메뉴 목록으로 시작합니다. 자체 배포 시 D1 데이터베이스를 DB로 바인딩하고 drizzle의 SQL을 적용합니다. 메뉴는 공개되며 저장에는 업무보드의 Admin 인증이 필요합니다. 별도 배포 시 업무보드의 허용 주소와 COST_ACCESS_SECRET을 설정하세요.
 
 ## 사용법
 

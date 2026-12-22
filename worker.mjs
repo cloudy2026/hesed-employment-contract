@@ -3,8 +3,87 @@ const finite=n=>Number.isFinite(n)&&Math.abs(n)<=1e12;
 const valid=m=>m&&types.has(m.cat)&&typeof m.name==="string"&&m.name.trim()&&finite(m.price)&&m.price>=0&&finite(m.target)&&m.target>0&&m.target<=100&&typeof m.notes==="string"&&Array.isArray(m.rows)&&m.rows.every(r=>r&&typeof r.name==="string"&&(r.group===true||([r.weight,r.loss,r.price,r.qty].every(finite)&&r.weight>=0&&r.loss>=0&&r.price>=0&&(r.rate==null||finite(r.rate)))));
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'"};
 const json=(x,status=200)=>Response.json(x,{status,headers});
-export default {async fetch(req,{DB}){
+const workflow = "https://hesed-workflow.wirysnail131.chatgpt.site";
+const sessionCookie = "__Host-hesed-ingredient-cost";
+const stateCookie = "__Host-hesed-ingredient-cost-state";
+const tokenFormat = /^[a-f0-9]{64}$/;
+const hex = bytes => Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,"0")).join("");
+const token = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+const hash = async value => hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
+function readCookie(request, key) {
+  const part = (request.headers.get("Cookie") ?? "").split(";").map(value => value.trim())
+    .find(value => value.startsWith(key+"="));
+  const value = part?.slice(key.length+1);
+  return tokenFormat.test(value) ? value : "";
+}
+const cookie = (key,value,age,lax=false) =>
+  key+"="+value+"; Path=/; Secure; HttpOnly; SameSite="+(lax?"Lax":"Strict")+"; Max-Age="+age;
+
+function redirect(location, ...cookies) {
+  const result = new Headers({...headers,Location:location});
+  for (const value of cookies) result.append("Set-Cookie",value);
+  return new Response(null,{status:303,headers:result});
+}
+
+async function exchange(env, data) {
+  if (!tokenFormat.test(env.COST_ACCESS_SECRET)) throw new Error("Missing workflow secret");
+  const response = await fetch(workflow+"/internal/finance-access",{
+    method:"POST",redirect:"manual",signal:AbortSignal.timeout(7000),
+    headers:{Authorization:"Bearer "+env.COST_ACCESS_SECRET,"Content-Type":"application/json"},
+    body:JSON.stringify(data)
+  });
+  if (response.status===401) return null;
+  if (!response.ok) throw new Error("Workflow sign-in failed");
+  const account = await response.json();
+  return ["admin","staff"].includes(account.role) && typeof account.name==="string" &&
+    tokenFormat.test(account.sessionHash) && account.expiresAt>Date.now() ? account : null;
+}
+
+function beginLogin(url) {
+  const modes = {staff:"/employee",register:"/employee/register",admin:"/admin"};
+  const mode = url.searchParams.get("mode") ?? "admin";
+  if (!Object.hasOwn(modes,mode)) return redirect("/");
+  const state = token();
+  const next = "/finance-access?"+new URLSearchParams({app:"ingredient-cost",state});
+  return redirect(workflow+modes[mode]+"?"+new URLSearchParams({next}),cookie(stateCookie,state,300,true));
+}
+
+async function finishLogin(request, env, url) {
+  const state = url.searchParams.get("state"), code = url.searchParams.get("code");
+  const reset = cookie(stateCookie,"",0,true);
+  if (!tokenFormat.test(state) || state!==readCookie(request,stateCookie) || !tokenFormat.test(code)) {
+    return redirect("/?signin=retry",reset);
+  }
+  const account = await exchange(env,{action:"redeem",code,state});
+  if (!account) return redirect("/?signin=retry",reset);
+  if (account.role!=="admin") return redirect("/?signin=admin",reset);
+  const value = token(), oldToken = readCookie(request,sessionCookie), now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM cost_sessions WHERE expires_at<=? OR token_hash=?").bind(now,oldToken?await hash(oldToken):""),
+    env.DB.prepare("INSERT INTO cost_sessions VALUES (?,?,?)").bind(await hash(value),account.sessionHash,account.expiresAt)
+  ]);
+  // Allow the redirect from the central login domain to reach the authenticated page.
+  return redirect("/",reset,cookie(sessionCookie,value,Math.floor((account.expiresAt-now)/1000),true));
+}
+
+async function getEditor(request, env) {
+  const value = readCookie(request,sessionCookie);
+  if (!value) return null;
+  const entry = await env.DB.prepare("SELECT workflow_session FROM cost_sessions WHERE token_hash=? AND expires_at>?")
+    .bind(await hash(value),Date.now()).first();
+  return entry ? exchange(env,{action:"verify",sessionHash:entry.workflow_session}) : null;
+}
+export default {async fetch(req,env){
+ const {DB}=env;
  const url=new URL(req.url),path=url.pathname;
+ if(path==='/login'&&req.method==='GET')return beginLogin(url);
+ if(path==='/session/complete'&&req.method==='GET')return finishLogin(req,env,url);
+ if(path==='/logout'&&req.method==='POST'&&req.headers.get('Origin')===url.origin){
+   const key=readCookie(req,sessionCookie);
+   if(key)await DB.prepare('DELETE FROM cost_sessions WHERE token_hash=?').bind(await hash(key)).run();
+   return redirect('/',cookie(sessionCookie,'',0,true));
+ }
+ if(path==='/account')return json({admin:(await getEditor(req,env))?.role==='admin'});
  if(path==='/api' && req.method==='GET'){
   const map=new Map(seed.map(m=>[m.id,{...m,rev:0}]));
   const {results}=await DB.prepare('SELECT * FROM recipes ORDER BY rowid').all();
@@ -13,6 +92,7 @@ export default {async fetch(req,{DB}){
  }
  if(path==='/api'&&req.method==='PUT'){
   if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json'))return json({},403);
+  if((await getEditor(req,env))?.role!=='admin')return json({},403);
   const raw=await req.text();
   if(raw.length>500000)return json({},413);
   let payload; try{payload=JSON.parse(raw)}catch{return json({},400)} const {id,rev,menu}=payload??{};

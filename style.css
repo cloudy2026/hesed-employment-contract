@@ -20,3 +20,4 @@ section,dialog{background:var(--panel);border:1px solid var(--line);border-radiu
 .summaryrow>:first-child{text-align:left;overflow-wrap:anywhere}
 div.summaryrow{background:var(--surface);color:var(--gold)}
 @media(min-width:941px) and (max-width:1040px){header img{width:112px}header{gap:6px;font-size:16px}}
+.admin{color:var(--gold);font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}header{flex-wrap:wrap;height:auto;min-height:72px;padding-block:9px}

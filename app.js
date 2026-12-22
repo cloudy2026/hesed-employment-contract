@@ -18,12 +18,14 @@ function calc(m){
  const goal=target>variable&&fixed>0?Math.ceil(fixed/(target-variable)-1e-8):null;
  return {total,items,parts,rows,bad,goal,percent:m.price&&!bad?total/m.price*100:null};
 }
+let admin=false;
 let menus=[],current,expanded='카츠',undo=[],saving=false,timer,blocked=false;
 const dirty=new Set(),removed=new Set();
 function el(tag,txt='',cls=''){const e=document.createElement(tag);e.textContent=txt;e.className=cls;return e}
 function button(txt,fn,cls=''){let b=el('button',txt,cls);b.onclick=fn;return b}
 function status(t,error=false){$('status').textContent=t;$('status').style.color=error?'var(--red)':''}
 function mark(m=current){
+ if(!admin){status('임시 계산 · 새로고침 시 초기화');return}
  dirty.add(m);if(blocked)return;
  clearTimeout(timer);status('저장 중…');timer=setTimeout(save,450);
 }
@@ -135,7 +137,7 @@ $('undo').onclick=()=>{const prev=undo.pop();if(prev){const {rev,changed}=curren
 $('rename').onclick=()=>{const name=prompt('메뉴명',current.name)?.trim();if(name){remember();current.name=name;draw();mark()}};
 function create(m){const menu={...m,id:crypto.randomUUID(),rev:0};menus.push(menu);choose(menu);mark()}
 $('copy').onclick=()=>{const name=prompt('복제할 메뉴명',current.name+' 복사본')?.trim();if(name)create({...structuredClone(current),name})};
-$('remove').onclick=()=>{if(!confirm(current.name+' 메뉴와 재료를 삭제할까요? 되돌릴 수 없습니다.'))return;const m=current;menus=menus.filter(x=>x!==m);removed.add(m);mark(m);choose(menus.find(x=>x.cat===m.cat)||menus[0])};
+$('remove').onclick=()=>{if(!confirm(current.name+(admin?' 메뉴와 재료를 삭제할까요? 되돌릴 수 없습니다.':' 메뉴를 임시 화면에서 제거할까요?')))return;const m=current;menus=menus.filter(x=>x!==m);removed.add(m);mark(m);choose(menus.find(x=>x.cat===m.cat)||menus[0])};
 for(const cat of cats)$('cat').add(new Option(cat,cat));
 $('new').onclick=()=>{$('name').value='';$('cat').value=current?.cat||cats[0];$('dialog').showModal();$('name').focus()};
 $('cancel').onclick=()=>$('dialog').close();
@@ -146,7 +148,10 @@ theme(localStorage.getItem('theme')==='light');$('theme').onclick=()=>theme(!doc
 $('print').onclick=()=>window.print();
 $('backup').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(menus,null,2)],{type:'application/json'}));a.download='헤세드-원가표-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('new').disabled=$('backup').disabled=true;
-fetch('/api').then(r=>r.json()).then(data=>{menus=data;choose(menus.find(x=>x.id===localStorage.getItem('last'))||menus[0]);status('✓ 불러옴');$('new').disabled=$('backup').disabled=false}).catch(()=>status('데이터를 불러오지 못했습니다. 새로고침해 주세요.',true));
+Promise.all([fetch('/api').then(r=>r.json()),fetch('/account').then(r=>r.json()).catch(()=>({admin:false}))]).then(([data,account])=>{
+ admin=account.admin===true;
+ $('login').hidden=admin;$('logout').hidden=!admin;
+ menus=data;choose(menus.find(x=>x.id===localStorage.getItem('last'))||menus[0]);status(admin?'Admin · 자동 저장':location.search.includes('signin=')?'로그인 확인 필요 · 임시 계산':'공개 보기 · 변경은 임시 적용');$('new').disabled=$('backup').disabled=false}).catch(()=>status('데이터를 불러오지 못했습니다. 새로고침해 주세요.',true));
 
 $('close').onclick=()=>$('summary').close();
 $('overview').onclick=()=>{
