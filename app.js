@@ -64,7 +64,7 @@ const folded=new WeakSet();
 const menuPhotos={안심카츠:5,등심카츠:6,치즈카츠:7,불닭카츠:10,갈릭카츠:11,카츠카레:12,투움바카츠:13,투움바파스타:16,까르보나라:17,루꼴라알리오올리오:18,알포모도로:19,샐러드파스타:20,토마토짬뽕파스타:0,투움바떡볶이:27,카츠동:14,매운카츠동:15,안심카츠산도:1,불닭소스:30,카레:29,자몽에이드:35,레몬에이드:36,산토리하이볼:39,자몽하이볼:41};
 const photoLabels=["해산물 토마토 짬뽕파스타", "안심 카츠 산도", "경양식 카츠 정식", "특 등심 산도", "특등심 카츠 정식", "안심 카츠 정식", "등심 카츠 정식", "치즈 카츠 정식", "안심 X 등심 카츠 정식", "안심 X 치즈 카츠 정식", "불닭 카츠 정식", "갈릭 카츠 정식", "카츠 카레 정식", "투움바 카츠 정식", "카츠동 정식", "매운 카츠동 정식", "투움바 파스타", "까르보나라", "루꼴라 알리오올리오", "모짜렐라 알 포모도로", "샐러드 파스타", "카츠 산도", "치즈 카츠 산도", "후라이드 카츠", "양념 후라이드 카츠", "허니갈릭 후라이드 카츠", "뿌라클 후라이드 카츠", "투움바 떡볶이", "어묵우동", "한입카레 소스", "한입 불닭 소스", "콜라 뚱캔", "제로 콜라 뚱캔", "스프라이트 뚱캔", "오렌지 주스", "자몽 에이드", "레몬 에이드", "샤인 머스켓 에이드", "블루 레몬 에이드", "산토리 하이볼", "얼그레이 하이볼", "자몽 하이볼", "샤인 머스켓 하이볼", "블루 큐라소 하이볼", "기린 맥주", "아사히 맥주"];
 function dishImage(id){
- const img=el('img');img.src='/media/'+id+'.jpg';img.alt='카츠헤세드 덕정점 '+photoLabels[id];img.loading='lazy';return img;
+ const img=el('img');img.src='/media/'+id+'.jpg?v=full';img.alt='카츠헤세드 덕정점 '+photoLabels[id];img.loading='lazy';return img;
 }
 function showPhoto(){
  const key=current.name.replace(/\s+/g,'').replace(/^투움바카츠\d+$/,'투움바카츠');
@@ -73,9 +73,9 @@ function showPhoto(){
  if(Number.isInteger(id)&&photoLabels[id]){
   const img=dishImage(id);img.loading='eager';img.onerror=()=>place.replaceChildren(categoryIcon(current.cat));place.replaceChildren(img);
  }
- place.append(icon('camera'));place.title=(photoLabels[id]?'덕정점 · '+photoLabels[id]:'대표 사진 선택')+' · 변경';
+ place.title=(photoLabels[id]?'덕정점 · '+photoLabels[id]:'대표 사진 선택')+' · 변경';
 }
-$('photo').onclick=()=>{
+$('changePhoto').onclick=$('photo').onclick=()=>{
  const root=$('gallery');root.replaceChildren();
  function select(id){remember();current.photo=id;showPhoto();$('undo').disabled=false;mark();$('photos').close()}
  root.append(button('분류 아이콘',()=>select(-1)));
