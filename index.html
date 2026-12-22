@@ -1,8 +1,8 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>재료 원가율 계산기 · 카츠헤세드</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
-<body><header><img src="/hesed.svg" alt="Katsu Hesed"><span class="divider"></span><b>재료 원가율 계산기</b><span class="badge">직영</span><div class="spacer"></div><span id="status" role="status">불러오는 중…</span><button id="theme" title="화면 테마" aria-label="테마 전환"></button><button id="overview">전체 원가표</button><button id="backup">백업</button><button id="print">인쇄 · PDF</button><a class="admin" id="login" href="/login">Admin 로그인</a><form action="/logout" method="post" hidden id="logout"><button>로그아웃</button></form></header>
+<body><header><img src="/hesed.svg" alt="Katsu Hesed"><span class="divider"></span><b>재료 원가율 계산기</b><span class="badge">직영</span><div class="spacer"></div><span id="status" role="status">불러오는 중…</span><button id="theme" title="화면 테마" aria-label="테마 전환"></button><button id="overview">전체 원가표</button><button id="backup">백업</button><button id="print">인쇄 미리보기</button><a class="admin" id="login" href="/login">Admin 로그인</a><form action="/logout" method="post" hidden id="logout"><button>로그아웃</button></form></header>
 <div class="shell"><aside><div class="flex"><b>메뉴 목록 <small id="count"></small></b><button id="new" class="gold">＋ 메뉴</button></div>
 <input type="search" id="search" placeholder="메뉴명 또는 재료 검색" aria-label="메뉴 검색">
-<nav id="nav"></nav></aside>
+<button class="manage" id="organize" disabled>↕ 분류 · 메뉴 관리</button><nav id="nav"></nav></aside>
 <main hidden id="main"><div class="flex heading"><div><span id="category"></span><h1 id="title"></h1></div>
 <div class="tools"><button id="rename">이름 변경</button><button id="copy">복제</button><button id="undo">실행 취소</button><button id="remove">삭제</button></div></div>
 <section class="metrics">
@@ -10,13 +10,19 @@
 <div>레시피 원가<strong id="sum"></strong><small id="size"></small></div>
 <div>원가율<strong id="percent"></strong><small id="difference"></small></div>
 <div>판매가 − 원가<strong id="profit"></strong><small>인건비·임차료 등 차감 전</small></div></section>
-<div class="workspace"><section class="recipe"><div class="flex bar"><h2>재료 명세</h2><div class="tools"><button id="group">＋ 구분</button><button class="gold" id="add">＋ 재료 추가</button></div></div>
+<div class="workspace"><section class="recipe"><div class="flex bar"><h2>재료 명세</h2><div class="tools"><button id="sortRows">↕ 순서 변경</button><button id="group">＋ 구분</button><button class="gold" id="add">＋ 재료 추가</button></div></div>
 <div class="scroll"><table><thead><tr><th>식재료명</th><th>구입량</th><th>손실량</th><th>실중량</th><th>구입가(원)</th><th>단가</th><th>사용량</th><th>원가(원)</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
 <footer>파란 글씨를 눌러 수정하세요. 배달 비용은 원본 기준으로 % 표시 항목만 판매가와 연동됩니다. 구입가는 부가세 포함이며, 구입량과 사용량은 같은 단위(g, ml, 개)로 입력하세요. 계산에는 반올림 전 값을 사용합니다.</footer></section>
 <div class="rail"><section><h2>원가 구성</h2><div id="ring"><div><small>총 원가</small><b id="total"></b></div></div><div id="parts"></div></section>
 <section><h2>판매가 설정</h2><div class="pair"><label for="target">목표 원가율</label><div><input id="target" type="number" min="0.01" max="100" step="any"> %</div></div><div class="pair">목표 판매가<b id="goal"></b></div><div class="pair">엑셀 권장가<b id="suggest"></b></div><small>레시피 원가 × 3 + 부가세 10%</small><button id="apply">목표 판매가 적용</button></section>
 <section><h2>비고</h2><textarea id="notes" rows="4" placeholder="조리 방법, 발주처 등을 기록하세요."></textarea></section></div></div>
 </main><div id="empty" hidden>등록된 메뉴가 없습니다. ＋ 메뉴를 눌러 시작하세요.</div></div>
-<dialog id="dialog"><form id="create"><h2>새 메뉴</h2><label>분류<select id="cat"></select></label><label>메뉴명<input required maxlength="60" id="name" placeholder="메뉴명 입력"></label><div class="tools"><button type="button" id="cancel">취소</button><button class="gold">추가</button></div></form></dialog>
+<dialog id="dialog"><form id="create"><h2>새 메뉴</h2><label>분류<select id="cat"></select></label><div class="tools"><button type="button" id="newcat">＋ 분류 추가</button><button type="button" id="delcat">분류 삭제</button></div><label>메뉴명<input required maxlength="60" id="name" placeholder="메뉴명 입력"></label><div class="tools"><button type="button" id="cancel">취소</button><button class="gold">추가</button></div></form></dialog>
 <dialog id="summary"><div class="flex"><h2>전체 원가표</h2><button id="close">닫기</button></div><div id="overviewList"></div></dialog>
+<dialog id="sorter">
+<div class="flex"><h2 id="sortTitle"></h2><button id="finish">완료</button></div>
+<div id="catalogTools"><div class="tools"><button id="categories">분류 순서</button><button id="menuOrder">메뉴 순서</button><button id="moreCat">＋ 분류 추가</button></div><select id="sortCat" aria-label="정렬할 분류"></select></div>
+<p id="sortHint"></p><div id="orderList"></div>
+</dialog>
+<div id="preview" hidden><div class="printbar"><b>인쇄 미리보기 · A4 1쪽</b><button id="exitPrint">닫기</button><button id="goPrint" class="gold">인쇄 · PDF</button></div><div id="paper"></div></div>
 </body></html>

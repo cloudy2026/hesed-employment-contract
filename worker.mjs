@@ -1,6 +1,6 @@
-const types=new Set(['카츠','소스 카츠','파스타','사이드','소스','반찬','에이드','하이볼','배민','배민1','요기요','요기패스','쿠팡이츠']);
+const category=c=>typeof c==="string"&&c.length<=40&&c.trim()===c&&c.length>0;
 const finite=n=>Number.isFinite(n)&&Math.abs(n)<=1e12;
-const valid=m=>m&&types.has(m.cat)&&typeof m.name==="string"&&m.name.trim()&&finite(m.price)&&m.price>=0&&finite(m.target)&&m.target>0&&m.target<=100&&typeof m.notes==="string"&&Array.isArray(m.rows)&&m.rows.every(r=>r&&typeof r.name==="string"&&(r.group===true||([r.weight,r.loss,r.price,r.qty].every(finite)&&r.weight>=0&&r.loss>=0&&r.price>=0&&(r.rate==null||finite(r.rate)))));
+const valid=m=>m&&category(m.cat)&&typeof m.name==="string"&&m.name.trim()&&finite(m.price)&&m.price>=0&&finite(m.target)&&m.target>0&&m.target<=100&&typeof m.notes==="string"&&Array.isArray(m.rows)&&m.rows.every(r=>r&&typeof r.name==="string"&&(r.group===true||([r.weight,r.loss,r.price,r.qty].every(finite)&&r.weight>=0&&r.loss>=0&&r.price>=0&&(r.rate==null||finite(r.rate)))));
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'"};
 const json=(x,status=200)=>Response.json(x,{status,headers});
 const workflow = "https://hesed-workflow.wirysnail131.chatgpt.site";
@@ -84,6 +84,19 @@ export default {async fetch(req,env){
    return redirect('/',cookie(sessionCookie,'',0,true));
  }
  if(path==='/account')return json({admin:(await getEditor(req,env))?.role==='admin'});
+ if(path==='/layout' && req.method==='GET'){
+  const row=await DB.prepare('SELECT rev,body FROM cost_layout WHERE id=?').bind(1).first();
+  return json({...JSON.parse(row.body),rev:row.rev});
+ }
+ if(path==='/layout' && req.method==='PUT'){
+  if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json')||(await getEditor(req,env))?.role!=='admin')return json({},403);
+  const {rev,cats,ids}=await req.json().catch(()=>null)??{};
+  if(!Number.isSafeInteger(rev)||!Array.isArray(cats)||!cats.length||cats.length>500||!cats.every(category)||
+    !Array.isArray(ids)||ids.length>15000||!ids.every(id=>typeof id==='string'&&/^[-a-f0-9]{1,40}$/.test(id))||
+    [ids,cats].some(a=>new Set(a).size!==a.length))return json({},400);
+  const saved=await DB.prepare('UPDATE cost_layout SET body=?,rev=rev+1 WHERE id=1 AND rev=? RETURNING rev').bind(JSON.stringify({cats,ids}),rev).first();
+  return saved?json(saved):json({},409);
+ }
  if(path==='/api' && req.method==='GET'){
   const map=new Map(seed.map(m=>[m.id,{...m,rev:0}]));
   const {results}=await DB.prepare('SELECT * FROM recipes ORDER BY rowid').all();
