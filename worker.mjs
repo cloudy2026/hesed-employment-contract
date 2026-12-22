@@ -116,5 +116,8 @@ export default {async fetch(req,env){
   return saved?json(saved):json({},409);
  }
  const file=assets[path==='/'?'/index.html':path];
+ if(file?.[2])return new Response(Uint8Array.from(atob(file[1]),c=>c.charCodeAt(0)),{
+   headers:{...headers,'Content-Type':file[0],'Cache-Control':'public, max-age=86400'}
+ });
  return file?new Response(file[1],{headers:{...headers,'Content-Type':file[0]+'; charset=utf-8'}}):new Response('Not found',{status:404});
 }};
